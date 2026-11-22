@@ -1,8 +1,9 @@
 import Foundation
 
-/// Remembers which process group each command of an open Claude Code session ran in.
+/// Remembers which process group each command of an open session ran in.
 ///
 /// Claude Code starts every command in a shell of its own, which leads a process group of its own.
+/// Codex gives every command a group of its own as well.
 /// Whatever the command starts stays in that group, also after the shell is gone and its parent is
 /// launchd. For a process that hides its environment and sends its output elsewhere, the group is the
 /// only thing left that says where it came from, and the group's number alone says nothing: it is the
@@ -16,8 +17,12 @@ final class CommandWatch {
 
     struct Command: Codable {
         let session: String
-        /// The Claude Code process that started it.
+        /// The agent's process that started it. Named for the first agent seshka knew: the name is
+        /// what earlier versions saved it under.
         let claude: Int32
+        /// Missing in what earlier versions saved, which was all Claude Code's.
+        var agent: Harness?
+        var harness: Harness { agent ?? .claude }
         /// A process of the group and when it started, to recognize the group again after seshka restarts.
         var witness: Int32 = 0
         var witnessStarted: Double = 0
@@ -35,8 +40,14 @@ final class CommandWatch {
     private var commands: [Int32: Command] = [:]
     /// Read from the last run, and not yet matched against what is running now.
     private var unchecked: [Int32: Command] = [:]
-    /// The session of each Claude Code process being watched.
-    private var sessions: [Int32: String] = [:]
+    /// An agent's process being watched: its session, and which agent it is.
+    struct Agent {
+        let session: String
+        let harness: Harness
+    }
+
+    /// The session of each agent process being watched.
+    private var sessions: [Int32: Agent] = [:]
     private var sources: [Int32: DispatchSourceProcess] = [:]
 
     private init() {
@@ -53,8 +64,8 @@ final class CommandWatch {
         return commands[group]
     }
 
-    /// Watches these Claude Code processes, each with its session, and stops watching the ones that are gone.
-    func watch(_ open: [Int32: String]) {
+    /// Watches these agent processes, each with its session, and stops watching the ones that are gone.
+    func watch(_ open: [Int32: Agent]) {
         lock.lock()
         sessions = open
         let gone = sources.filter { open[$0.key] == nil }
@@ -76,7 +87,7 @@ final class CommandWatch {
         }
     }
 
-    /// Notes the groups this Claude Code process has just started: its children that lead a group.
+    /// Notes the groups this agent process has just started: its children that lead a group.
     private func note(startedBy claude: Int32) {
         var children = [pid_t](repeating: 0, count: 1024)
         _ = proc_listchildpids(claude, &children, Int32(MemoryLayout<pid_t>.size * children.count))
@@ -84,7 +95,7 @@ final class CommandWatch {
         defer { lock.unlock() }
         guard let session = sessions[claude] else { return }
         for child in children where child > 0 && getpgid(child) == child && commands[child] == nil {
-            commands[child] = Command(session: session, claude: claude)
+            commands[child] = Command(session: session.session, claude: claude, agent: session.harness)
         }
     }
 

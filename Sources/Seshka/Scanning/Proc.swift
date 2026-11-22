@@ -1,16 +1,18 @@
 import Foundation
 
-/// A process that was started by a Claude Code session.
+/// A process that was started by a session of a coding agent.
 struct Proc: Identifiable, Hashable {
     let pid: Int32
     let ppid: Int32
     /// Seconds since the process started.
     let age: Int
     let sessionID: String
-    /// True while the Claude Code process that started it is still running.
+    /// True while the agent's process that started it is still running.
     let sessionAlive: Bool
     /// Full command line, without the environment.
     let command: String
+    /// The agent whose session started it.
+    var harness: Harness = .claude
     var cwd: String = ""
     var ports: [String] = []
     /// Real memory use in bytes, the same number Activity Monitor shows as "Memory".
@@ -82,6 +84,7 @@ struct Proc: Identifiable, Hashable {
 struct SessionGroup: Identifiable {
     let id: String
     let sessionID: String
+    let harness: Harness
     let project: String
     let title: String?
     let worktree: Worktree?
@@ -92,18 +95,18 @@ struct SessionGroup: Identifiable {
     var oldest: Int { procs.map(\.age).max() ?? 0 }
 }
 
-/// A Claude Code session that is still open: the `claude` process and what it has running.
+/// A session that is still open: the agent's own process and what it has running.
 struct RunningSession: Identifiable {
     enum Status: Equatable {
         case busy
         case idle
         /// A status this version of seshka does not know.
         case other(String)
-        /// Claude Code left no record for this process.
+        /// The agent left no record of what this process is doing.
         case unknown
     }
 
-    /// The `claude` process itself.
+    /// The agent's process itself: `claude` or `codex`.
     let process: Proc
     let sessionID: String?
     let project: String
@@ -123,6 +126,7 @@ struct RunningSession: Identifiable {
     var resumes = true
 
     var id: Int32 { process.pid }
+    var harness: Harness { process.harness }
     var memory: UInt64 { process.memory + procs.reduce(0) { $0 + $1.memory } }
 
     /// What it goes by: its conversation's title or, until it has one, what it is. A conversation

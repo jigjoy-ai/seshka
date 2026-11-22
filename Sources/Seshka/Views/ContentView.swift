@@ -23,7 +23,7 @@ struct ContentView: View {
                         groups: store.orphans,
                         celebrates: true,
                         emptyTitle: "No leftover processes",
-                        emptyDetail: "Nothing started by a closed Claude Code session is still running."
+                        emptyDetail: "Nothing started by a closed Claude Code or Codex session is still running."
                     )
                 case .sessions:
                     SessionsView()

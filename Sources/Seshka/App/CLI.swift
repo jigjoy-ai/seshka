@@ -59,12 +59,12 @@ enum CLI {
                 if let back = Resumable(s) {
                     print(back.host == nil ? "  resume in \(back.place): \(back.command)" : "  resume in \(back.place): open it and go on there")
                 }
-                print("  \(s.process.pid)\t\(state)\topen \(humanAge(s.process.age))\t\(formatBytes(s.memory))\t\(s.procs.count) bg\t\(s.name)\(s.origin.map { " (\($0))" } ?? "")")
+                print("  \(s.process.pid)\t\(s.harness.rawValue)\t\(state)\topen \(humanAge(s.process.age))\t\(formatBytes(s.memory))\t\(s.procs.count) bg\t\(s.name)\(s.origin.map { " (\($0))" } ?? "")")
             }
         case "--kill":
             guard args.count == 2, let pid = Int32(args[1]),
                   let proc = procs.first(where: { $0.pid == pid }) else {
-                print("not a Claude Code process: \(args.dropFirst().joined(separator: " "))")
+                print("not a process of a session: \(args.dropFirst().joined(separator: " "))")
                 exit(1)
             }
             let forced = Killer.terminate([proc])
@@ -74,7 +74,7 @@ enum CLI {
         case "--kill-session":
             guard args.count == 2, let pid = Int32(args[1]),
                   let session = Scanner.sessions(procs: procs).first(where: { $0.process.pid == pid }) else {
-                print("not an open Claude Code session: \(args.dropFirst().joined(separator: " "))")
+                print("not an open session: \(args.dropFirst().joined(separator: " "))")
                 exit(1)
             }
             Killer.terminate([session.process] + session.procs)
@@ -140,7 +140,7 @@ enum CLI {
     private static func dump(_ groups: [SessionGroup]) {
         for group in groups {
             let place = group.worktree.map { " · worktree \($0.label)\($0.missing ? " (folder gone)" : "")" } ?? ""
-            print("  \(group.project) · \(group.shortID) · \(group.title ?? "-")\(place)")
+            print("  \(group.harness.rawValue) · \(group.project) · \(group.shortID) · \(group.title ?? "-")\(place)")
             for p in group.procs {
                 let ports = p.ports.map { ":" + $0 }.joined(separator: " ")
                 let helpers = p.helpers.isEmpty ? "" : " (+\(p.helpers.count) helpers)"

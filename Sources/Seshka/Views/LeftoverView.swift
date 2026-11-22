@@ -7,6 +7,14 @@ struct SessionList: View {
     let emptyTitle: String
     let emptyDetail: String
 
+    /// How much each agent left, said next to its name.
+    private var details: [Harness: String] {
+        Dictionary(grouping: groups, by: \.harness).mapValues { groups in
+            let count = groups.reduce(0) { $0 + $1.procs.count }
+            return "\(count) process\(count == 1 ? "" : "es")  ·  \(formatBytes(groups.reduce(0) { $0 + $1.memory }))"
+        }
+    }
+
     var body: some View {
         if groups.isEmpty {
             Group {
@@ -31,9 +39,11 @@ struct SessionList: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 10) {
-                    ForEach(groups) { group in
-                        SessionCard(group: group)
-                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    HarnessSections(details: details) { harness in
+                        ForEach(groups.filter { $0.harness == harness }) { group in
+                            SessionCard(group: group)
+                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        }
                     }
                 }
                 .padding(.horizontal, 12)

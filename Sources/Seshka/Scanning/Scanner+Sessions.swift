@@ -1,12 +1,18 @@
 import Foundation
 
 extension Scanner {
-    /// Every open Claude Code session, with the background processes from `procs` that belong to it.
+    /// Every open session of every agent seshka knows, with the background processes from `procs`
+    /// that belong to each.
+    static func sessions(procs: [Proc]) -> [RunningSession] {
+        claudeSessions(procs: procs) + codexSessions(procs: procs)
+    }
+
+    /// Every open Claude Code session.
     ///
     /// Claude Code keeps a small record per running process in ~/.claude/sessions/<pid>.json, with the
     /// session's ID and whether it is busy or idle. That file is not a documented interface, so every
     /// field is optional here: without it a session still shows, just without a status.
-    static func sessions(procs: [Proc]) -> [RunningSession] {
+    private static func claudeSessions(procs: [Proc]) -> [RunningSession] {
         let uid = String(getuid())
         var claude: [(pid: Int32, ppid: Int32, age: Int, terminal: Bool)] = []
         // Every process of the user's, to see what is above each Claude Code process.
@@ -73,7 +79,7 @@ extension Scanner {
                 title: info?.title,
                 status: status,
                 statusSince: since,
-                procs: procs.filter { $0.sessionAlive && $0.age >= 60 && $0.sessionID == sessionID },
+                procs: procs.filter { $0.sessionAlive && $0.age >= 60 && $0.harness == .claude && $0.sessionID == sessionID },
                 host: host,
                 hostBundle: hostBundle,
                 headless: start.headless,

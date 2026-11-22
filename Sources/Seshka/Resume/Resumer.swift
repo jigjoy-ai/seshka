@@ -1,6 +1,6 @@
 import AppKit
 
-/// Brings an ended session back: a terminal window in its folder, with `claude --resume` running.
+/// Brings an ended session back: a terminal window in its folder, with `claude --resume` or `codex resume` running.
 @MainActor
 enum Resumer {
     /// The terminals seshka knows how to hand a command to, by what they call themselves in TERM_PROGRAM.
@@ -35,8 +35,8 @@ enum Resumer {
         guard FileManager.default.fileExists(atPath: session.folder) else {
             return "Its folder is gone: \(Disk.abbreviate(session.folder))"
         }
-        // A login shell, so that `claude` is found the way it is in a terminal the user opens.
-        let script = "#!/bin/zsh -l\ncd \(quoted(session.folder)) || exit 1\nexec claude --resume \(session.id)\n"
+        // A login shell, so that the agent is found the way it is in a terminal the user opens.
+        let script = "#!/bin/zsh -l\ncd \(quoted(session.folder)) || exit 1\nexec \(session.agent.resume) \(session.id)\n"
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("Resume \(session.id.prefix(8)).command")
         do {
             try script.write(to: file, atomically: true, encoding: .utf8)

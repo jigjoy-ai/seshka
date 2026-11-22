@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every open Claude Code session: whether it is working or waiting, for how long, and what it holds.
+/// Every open session: whether it is working or waiting, for how long, and what it holds.
 struct SessionsView: View {
     @EnvironmentObject private var store: Store
     @State private var confirming = false
@@ -23,7 +23,7 @@ struct SessionsView: View {
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(.secondary)
                     Text("No sessions open").font(.system(size: 13, weight: .semibold))
-                    Text("Claude Code sessions show up here while they run.")
+                    Text("Claude Code and Codex sessions show up here while they run.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -33,13 +33,15 @@ struct SessionsView: View {
                 summary
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        ForEach(store.sessions) { session in
-                            RunningSessionCard(session: session)
-                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                        }
-                        // Background processes whose session could not be matched to an open one.
-                        ForEach(store.live) { group in
-                            SessionCard(group: group)
+                        HarnessSections(details: details) { harness in
+                            ForEach(store.sessions.filter { $0.harness == harness }) { session in
+                                RunningSessionCard(session: session)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                            }
+                            // Background processes whose session could not be matched to an open one.
+                            ForEach(store.live.filter { $0.harness == harness }) { group in
+                                SessionCard(group: group)
+                            }
                         }
                         if !store.ended.isEmpty {
                             ResumeList().padding(.top, 4)
@@ -50,6 +52,23 @@ struct SessionsView: View {
                 }
             }
         }
+    }
+
+    /// What each agent has open, said next to its name.
+    private var details: [Harness: String] {
+        var details: [Harness: String] = [:]
+        let idle = Set(store.idleSessions.map(\.id))
+        for harness in Harness.allCases {
+            let sessions = store.sessions.filter { $0.harness == harness }
+            let loose = store.live.filter { $0.harness == harness }.reduce(0) { $0 + $1.procs.count }
+            if !sessions.isEmpty {
+                let waiting = sessions.filter { idle.contains($0.id) }.count
+                details[harness] = "\(sessions.count) open" + (waiting > 0 ? "  ·  \(waiting) idle" : "")
+            } else if loose > 0 {
+                details[harness] = "\(loose) in background"
+            }
+        }
+        return details
     }
 
     /// How long a session may wait, and whether seshka ends the ones that wait longer on its own.
@@ -212,7 +231,7 @@ struct RunningSessionCard: View {
                     .buttonStyle(PillButtonStyle(tint: .red))
                     .help(session.resumes
                           ? "End this session and what it has running. "
-                            + (session.host.map { "Its conversation is kept: go on with it in \($0)." } ?? "It can be resumed later with claude --resume.")
+                            + (session.host.map { "Its conversation is kept: go on with it in \($0)." } ?? "It can be resumed later with \(session.harness.resume).")
                           : "Stop this run. It keeps no conversation, so it cannot be resumed\(session.host.map { ": \($0) will see it stop" } ?? "").")
                 }
             }

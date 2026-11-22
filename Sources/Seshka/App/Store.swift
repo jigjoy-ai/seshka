@@ -7,7 +7,7 @@ import SwiftUI
 final class Store: ObservableObject {
     @Published private(set) var orphans: [SessionGroup] = []
     @Published private(set) var live: [SessionGroup] = []
-    /// Every open Claude Code session, the longest idle first.
+    /// Every open session, Claude Code's and Codex's, the longest idle first.
     @Published private(set) var sessions: [RunningSession] = []
     @Published private(set) var killing: Set<Int32> = []
     @Published private(set) var lastScan: Date?
@@ -268,7 +268,7 @@ final class Store: ObservableObject {
         }
     }
 
-    /// `sessions` are the ones among `procs` that are the Claude Code process of an open session.
+    /// `sessions` are the ones among `procs` that are the agent's own process of an open session.
     /// `reason` is what goes into the log next to them.
     /// `resumable` are the sessions among them that can be brought back, by the PID of each.
     func kill(_ procs: [Proc], sessions: Set<Int32> = [], reason: Cleanup.Reason = .click, resumable: [Int32: Resumable] = [:]) {
@@ -333,8 +333,8 @@ final class Store: ObservableObject {
         kill(killableOrphans, reason: .all)
     }
 
-    /// Ends a session: the Claude Code process and what it has running, except protected processes.
-    /// The conversation itself is not lost; `claude --resume` brings it back.
+    /// Ends a session: the agent's process and what it has running, except protected processes.
+    /// The conversation itself is not lost; `claude --resume` or `codex resume` brings it back.
     func kill(running session: RunningSession) {
         kill([session.process] + session.procs.filter { !isProtected($0) }, sessions: [session.process.pid],
              reason: .ended, resumable: Store.resumable([session]))

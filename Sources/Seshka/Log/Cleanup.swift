@@ -40,7 +40,7 @@ struct Cleanup: Codable, Identifiable, Equatable {
 
         init(_ proc: Proc, place: String, session: Bool = false) {
             pid = proc.pid
-            name = session ? "Claude Code session" : String(proc.shortCommand.replacingOccurrences(of: "\n", with: " ").prefix(120))
+            name = session ? "\(proc.harness.name) session" : String(proc.shortCommand.replacingOccurrences(of: "\n", with: " ").prefix(120))
             ports = proc.ports
             memory = proc.memory
             self.place = place

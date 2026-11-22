@@ -27,19 +27,22 @@ runs, a short tour shows where it lives and what each tab does.
   ports, memory and age. A session that worked in several git worktrees gets a group for each.
 - Catches browsers left open by Playwright and other automation, each as one row, and what lost its parent on the way:
   a script that detached itself, an ssh tunnel, a `tail -f`.
+- Does the same for Codex: what a closed Codex session left running is listed next to Claude Code's, under its own
+  heading.
 - Kills one process, one session's worth, or all of them, and tells you how much memory came back.
 - Skips what you protect. A process whose command contains one of your protected words is never killed in bulk.
 
 **Open sessions**
 
-- Shows every open session: whether it is working or idle, for how long, and what it has running.
+- Shows every open session, Claude Code's and Codex's: whether it is working or idle, for how long, and what it has
+  running.
 - Tells Claude Code inside an app from a session in your terminal. A conversation an app holds (the Build tab in
   JigJoy, say) is listed under the app's name and comes back there, not in a terminal. An agent the app runs for
   itself keeps no conversation, so it is never ended for waiting and has no way back.
 - Ends idle sessions in one click, or on its own once they have waited longer than you allow (two hours unless you
   change it; off until you turn it on).
 - Brings back a session it ended. Each one stays listed with a Resume button that opens a terminal in its folder with
-  `claude --resume` running.
+  `claude --resume` or `codex resume` running.
 
 **Disk**
 
@@ -112,6 +115,14 @@ say when an open session starts a command, notes the group then, and knows the p
 for commands started while seshka is running, and not for a program that leaves its group on purpose, as
 `ssh -f` and other daemons do. Those cannot be told from any other process, and are not listed.
 
+Codex puts the ID of its session, which it calls a thread, in `CODEX_THREAD_ID` on every command it runs, and
+gives each command a process group of its own as well. seshka reads both the same way. When Codex is closed
+while a command is running, by closing its terminal for one, what it started without a terminal of its own
+keeps running; that is what gets listed. An open Codex session shows whether it is working or waiting, read
+from the conversation Codex keeps in `~/.codex/sessions`. It counts as waiting from the last thing written to
+that conversation, and idle Codex sessions are ended like Claude Code's, by click or automatically;
+`codex resume` brings one back. The background server of the Codex app is not treated as a session.
+
 On disk, nothing is removed without a click, and nothing that is in use is offered: not a worktree a session or
 a process runs in, not the scratch files of a session that is open or wrote to them within the hour. A worktree
 with uncommitted changes goes to the Trash instead of being deleted, and removing a worktree never removes its
@@ -140,10 +151,12 @@ Nothing about your sessions leaves your Mac. The only thing seshka fetches is it
 Nothing an open session is running is ever on the Leftover tab, and protected processes are skipped by every bulk kill.
 Whatever it does kill is listed on the History tab with the reason.
 
-**Is a killed session lost?** No. The conversation stays where Claude Code keeps it. The Resume button, or
-`claude --resume`, brings it back.
+**Is a killed session lost?** No. The conversation stays where Claude Code or Codex keeps it. The Resume button, or
+`claude --resume` (`codex resume` for Codex), brings it back.
 
-**Does it work with Codex, Cursor or other agents?** No, only with Claude Code.
+**Does it work with Codex, Cursor or other agents?** With Claude Code and Codex. Codex ends most of what it started
+by itself about a minute after its window closes, so there is less to find. The plugin and cleaning up the moment a
+session ends are for Claude Code only.
 
 **How do I remove it?** Quit it and drag it to the Trash. If you used "Keep working with the lid closed", remove its
 rule first with the button in Settings.

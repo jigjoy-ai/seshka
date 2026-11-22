@@ -2,8 +2,10 @@ import Foundation
 
 /// A session seshka ended, kept for a while so it can be brought back with a click.
 struct Resumable: Codable, Identifiable, Equatable {
-    /// The session's ID, which is what `claude --resume` takes.
+    /// The session's ID, which is what `claude --resume` and `codex resume` take.
     let id: String
+    /// The agent it was a session of. Missing in what earlier versions saved, which was all Claude Code's.
+    let harness: Harness?
     let title: String
     let project: String
     /// The folder the session was started in. A session is resumed from there.
@@ -20,6 +22,7 @@ struct Resumable: Codable, Identifiable, Equatable {
     init?(_ session: RunningSession) {
         guard session.resumes, let id = session.sessionID, UUID(uuidString: id) != nil, !session.process.cwd.isEmpty else { return nil }
         self.id = id
+        harness = session.harness
         title = session.name
         project = session.project
         folder = session.process.cwd
@@ -36,6 +39,7 @@ struct Resumable: Codable, Identifiable, Equatable {
         self.project = project
         self.folder = folder
         self.ended = ended
+        harness = nil
         terminal = nil
         host = nil
         hostBundle = nil
@@ -46,8 +50,10 @@ struct Resumable: Codable, Identifiable, Equatable {
 
     /// What to type to bring it back.
     var command: String {
-        "cd \(Resumer.quoted(folder)) && claude --resume \(id)"
+        "cd \(Resumer.quoted(folder)) && \(agent.resume) \(id)"
     }
+
+    var agent: Harness { harness ?? .claude }
 
     // MARK: - Kept between runs
 

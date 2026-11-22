@@ -1,7 +1,7 @@
 import Foundation
 
 enum Scanner {
-    /// Marker variables Claude Code puts in the environment of everything it starts.
+    /// Marker variables Claude Code puts in the environment of everything it starts. Codex's are in Codex.swift.
     private static let sessionPattern = #/\bCLAUDE_CODE_SESSION_ID=(\S+)/#
     private static let claudePidPattern = #/\bCLAUDE_PID=(\d+)/#
 
@@ -60,6 +60,20 @@ enum Scanner {
         }
 
         func isClaude(_ pid: Int32) -> Bool { comm[pid] == "claude" }
+        func isCodex(_ pid: Int32) -> Bool { comm[pid] == "codex" }
+        func isAgent(_ pid: Int32) -> Bool { isClaude(pid) || isCodex(pid) }
+
+        /// The nearest agent process above this one, of either kind.
+        func agentAncestor(_ start: Int32) -> Int32? {
+            var pid = start
+            var seen = Set<Int32>()
+            while pid > 1, let next = parent[pid], !seen.contains(pid) {
+                seen.insert(pid)
+                pid = next
+                if isAgent(pid) { return pid }
+            }
+            return nil
+        }
 
         /// The nearest Claude Code process above this one, if its line of parents reaches one.
         func claudeAncestor(_ start: Int32) -> Int32? {
@@ -79,6 +93,7 @@ enum Scanner {
         struct Owner {
             let session: String
             let alive: Bool
+            var harness: Harness = .claude
         }
         var owners: [Int32: Owner] = [:]
         /// In the order found: the marked ones first, as before.
@@ -102,13 +117,32 @@ enum Scanner {
                 env = String(env.dropFirst(command.count))
                 if env.allSatisfy({ $0 == " " }) { unreadable.insert(pid) }
             }
-            if pid == me || ppid == me || isClaude(pid) { continue }
-            guard env.contains("CLAUDECODE=1") else { continue }
-            let session = env.firstMatch(of: sessionPattern).map { String($0.1) } ?? "no-session"
-            let claudePid = env.firstMatch(of: claudePidPattern).flatMap { Int32($0.1) }
-            let alive = (claudePid.map(isClaude) ?? false) || hasClaudeAncestor(pid)
-            owners[pid] = Owner(session: session, alive: alive)
-            if let claudePid, isClaude(claudePid) { named[pid] = claudePid }
+            if pid == me || ppid == me || isAgent(pid) { continue }
+            let thread = env.firstMatch(of: Codex.threadPattern).map { String($0.1) }
+            let above = agentAncestor(pid)
+            // Codex puts its thread on the commands it runs, not on its own helpers (its MCP servers).
+            // Started from inside Claude Code, those helpers still carry Claude Code's marker.
+            if thread == nil, let above, isCodex(above) { continue }
+            var owner: Owner?
+            if env.contains("CLAUDECODE=1") {
+                let session = env.firstMatch(of: sessionPattern).map { String($0.1) } ?? "no-session"
+                let claudePid = env.firstMatch(of: claudePidPattern).flatMap { Int32($0.1) }
+                let alive = (claudePid.map(isClaude) ?? false) || hasClaudeAncestor(pid)
+                owner = Owner(session: session, alive: alive)
+                if let claudePid, isClaude(claudePid) { named[pid] = claudePid }
+            }
+            if let thread {
+                // With one agent started from inside the other a process carries both markers. The
+                // nearest agent above it is the one that started it. With none left above, an open
+                // Claude Code session that it names keeps it; otherwise it is what Codex left behind.
+                if let above, isCodex(above) {
+                    owner = Owner(session: thread, alive: true, harness: .codex)
+                } else if owner == nil || (above == nil && owner?.alive == false) {
+                    owner = Owner(session: thread, alive: false, harness: .codex)
+                }
+            }
+            guard let owner else { continue }
+            owners[pid] = owner
             marked.insert(pid)
             found.append(pid)
         }
@@ -143,9 +177,19 @@ enum Scanner {
             }
         }
         let open = Set(sessionOf.values)
-        let candidates = commands.keys.filter { $0 != me && parent[$0] != me && !isClaude($0) }.sorted()
+        // Codex keeps no such record. The thread a Codex process holds open is asked of the system;
+        // one that holds several (or none yet) cannot say which of them a command belongs to.
+        var threadOf: [Int32: String] = [:]
+        for pid in commands.keys.filter(isCodex) {
+            let threads = Codex.threads(of: pid)
+            if threads.count == 1 { threadOf[pid] = threads[0] }
+        }
+        let candidates = commands.keys.filter { $0 != me && parent[$0] != me && !isAgent($0) }.sorted()
         CommandWatch.shared.settle(groups: groups, ages: ages)
-        CommandWatch.shared.watch(sessionOf)
+        CommandWatch.shared.watch(
+            sessionOf.mapValues { CommandWatch.Agent(session: $0, harness: .claude) }
+                .merging(threadOf.mapValues { CommandWatch.Agent(session: $0, harness: .codex) }) { claude, _ in claude }
+        )
 
         for pid in candidates where owners[pid] == nil {
             guard let session = Output.session(of: pid) else { continue }
@@ -156,7 +200,11 @@ enum Scanner {
         // without one was started that way on purpose.
         for pid in candidates where owners[pid] == nil && unreadable.contains(pid) {
             guard let group = groups[pid], let command = CommandWatch.shared.command(ofGroup: group) else { continue }
-            owners[pid] = Owner(session: command.session, alive: isClaude(command.claude) || hasClaudeAncestor(pid))
+            if command.harness == .codex {
+                owners[pid] = Owner(session: command.session, alive: isCodex(command.claude), harness: .codex)
+            } else {
+                owners[pid] = Owner(session: command.session, alive: isClaude(command.claude) || hasClaudeAncestor(pid))
+            }
             found.append(pid)
         }
 
@@ -171,7 +219,7 @@ enum Scanner {
             for pid in found {
                 guard let owner = owners[pid] else { continue }
                 var at = pid
-                while let up = parent[at], up > 1, up != me, !isClaude(up), owners[up] == nil,
+                while let up = parent[at], up > 1, up != me, !isAgent(up), owners[up] == nil,
                       unreadable.contains(up), commands[up] != nil {
                     owners[up] = owner
                     found.append(up)
@@ -193,6 +241,13 @@ enum Scanner {
                         }
                         break
                     }
+                    if isCodex(up) {
+                        // The same for Codex, which also gives every command a group of its own.
+                        if unreadable.contains(pid), groups[pid] != groups[up], let thread = threadOf[up] {
+                            owner = Owner(session: thread, alive: true, harness: .codex)
+                        }
+                        break
+                    }
                     if let hit = owners[up] { owner = hit; break }
                     at = up
                 }
@@ -208,7 +263,7 @@ enum Scanner {
         // (after /clear, or when a long conversation is carried over into a new one) without restarting
         // what it has running, an MCP server for one. So what still hangs off an open Claude Code process
         // belongs to the session that process has now, whatever it was called when it started.
-        for pid in found {
+        for pid in found where owners[pid]?.harness != .codex {
             guard let claude = claudeAncestor(pid) ?? named[pid], let session = sessionOf[claude] else {
                 // Its session is closed. If it moved on before closing, the ID it ended with is the one
                 // its conversation is filed under.
@@ -229,6 +284,7 @@ enum Scanner {
                 sessionID: owners[pid]?.session ?? "no-session",
                 sessionAlive: owners[pid]?.alive ?? false,
                 command: commands[pid] ?? "?",
+                harness: owners[pid]?.harness ?? .claude,
                 path: paths[pid] ?? "",
                 group: groups[pid] ?? 0
             )
@@ -336,10 +392,11 @@ enum Scanner {
         }
         return buckets
             .map { key, members in
-                let info = SessionInfo.lookup(members[0].sessionID)
+                let info = members[0].harness == .codex ? Codex.info(members[0].sessionID) : SessionInfo.lookup(members[0].sessionID)
                 return SessionGroup(
                     id: key,
                     sessionID: members[0].sessionID,
+                    harness: members[0].harness,
                     project: info.project,
                     title: info.title,
                     worktree: members[0].worktree,
