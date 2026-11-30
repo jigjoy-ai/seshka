@@ -185,9 +185,10 @@ final class Store: ObservableObject {
     }
 
     var orphanCount: Int { orphans.reduce(0) { $0 + $1.procs.count } }
-    /// Sessions that have been waiting for input longer than the limit.
+    /// Sessions that have been waiting for input longer than the limit. Only the ones that can be
+    /// brought back: an app's agent that keeps no conversation is the app's to end, not seshka's.
     var idleSessions: [RunningSession] {
-        sessions.filter { ($0.idleSeconds() ?? -1) >= idleLimitMinutes * 60 }
+        sessions.filter { $0.resumes && ($0.idleSeconds() ?? -1) >= idleLimitMinutes * 60 }
     }
     var orphanMemory: UInt64 { orphans.reduce(0) { $0 + $1.memory } }
 

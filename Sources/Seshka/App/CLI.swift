@@ -56,8 +56,10 @@ enum CLI {
                 case .other(let name): state = name
                 case .unknown: state = "unknown"
                 }
-                if let back = Resumable(s) { print("  resume in \(back.terminal ?? "the default terminal"): \(back.command)") }
-                print("  \(s.process.pid)\t\(state)\topen \(humanAge(s.process.age))\t\(formatBytes(s.memory))\t\(s.procs.count) bg\t\(s.title ?? s.project)")
+                if let back = Resumable(s) {
+                    print(back.host == nil ? "  resume in \(back.place): \(back.command)" : "  resume in \(back.place): open it and go on there")
+                }
+                print("  \(s.process.pid)\t\(state)\topen \(humanAge(s.process.age))\t\(formatBytes(s.memory))\t\(s.procs.count) bg\t\(s.name)\(s.origin.map { " (\($0))" } ?? "")")
             }
         case "--kill":
             guard args.count == 2, let pid = Int32(args[1]),
@@ -77,7 +79,7 @@ enum CLI {
             }
             Killer.terminate([session.process] + session.procs)
             print("session \(pid): \(Killer.isRunning(pid) ? "STILL RUNNING" : "ended, freed \(formatBytes(session.memory))")")
-            let name = session.title ?? session.project
+            let name = session.name
             CleanupLog.note(Cleanup(reason: .command, items: ([session.process] + session.procs).filter { !Killer.isRunning($0.pid) }
                 .map { Cleanup.Item($0, place: name, session: $0.pid == pid) }))
         default:

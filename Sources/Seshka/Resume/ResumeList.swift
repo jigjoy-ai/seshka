@@ -53,12 +53,13 @@ struct ResumeList: View {
             }
             .buttonStyle(IconButtonStyle())
             .help("Copy the command that resumes it: \(session.command)")
-            Button("Resume") {
+            Button(session.host.map { "Open \($0)" } ?? "Resume") {
                 failure = Resumer.open(session)
                 if failure == nil { store.forget(session) } else { Resumer.copy(session) }
             }
             .buttonStyle(PillButtonStyle(tint: .green))
-            .help("Open a terminal in \(Disk.abbreviate(session.folder)) and resume this session")
+            .help(session.host.map { "It ran inside \($0), which keeps the conversation: open \($0) and go on with it there" }
+                  ?? "Open a terminal in \(Disk.abbreviate(session.folder)) and resume this session")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)

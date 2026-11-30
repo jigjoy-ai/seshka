@@ -113,9 +113,34 @@ struct RunningSession: Identifiable {
     let statusSince: Date?
     /// Its background processes, older than a minute.
     var procs: [Proc]
+    /// The app that runs it for itself (JigJoy, an editor), when it was not started in a terminal.
+    var host: String?
+    /// That app's bundle, to open it with.
+    var hostBundle: String?
+    /// Started to do one job and exit, or driven by another program: nobody types into it.
+    var headless = false
+    /// False when it keeps no conversation: once ended, there is nothing to bring back.
+    var resumes = true
 
     var id: Int32 { process.pid }
     var memory: UInt64 { process.memory + procs.reduce(0) { $0 + $1.memory } }
+
+    /// What it goes by: its conversation's title or, until it has one, what it is. A conversation
+    /// inside an app is named after the app, since its folder alone ("~") says little.
+    var name: String {
+        if let title { return title }
+        if let host, headless, resumes { return Host.conversationName(host) }
+        return project
+    }
+
+    /// Who runs it, when that is not a person at a terminal and the name does not say so already.
+    var origin: String? {
+        guard headless else { return nil }
+        guard let host else { return "headless run" }
+        guard name != Host.conversationName(host), name != Host.agentName(host) else { return nil }
+        // A conversation lives in the app; a run without one is only started by it.
+        return resumes ? "in \(host)" : "run by \(host)"
+    }
 
     /// How long the session has been waiting for input, or nil while it is working.
     func idleSeconds(now: Date = Date()) -> Int? {

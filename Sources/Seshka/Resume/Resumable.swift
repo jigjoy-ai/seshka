@@ -10,16 +10,22 @@ struct Resumable: Codable, Identifiable, Equatable {
     let folder: String
     /// TERM_PROGRAM of the terminal it ran in, when that could be read.
     let terminal: String?
+    /// The app it ran inside (JigJoy, an editor), when it was not in a terminal: by name and by bundle.
+    /// Its conversation goes on there, not in a terminal.
+    let host: String?
+    let hostBundle: String?
     let ended: Date
 
     /// Made while the session is still running: afterwards its terminal can no longer be asked.
     init?(_ session: RunningSession) {
-        guard let id = session.sessionID, UUID(uuidString: id) != nil, !session.process.cwd.isEmpty else { return nil }
+        guard session.resumes, let id = session.sessionID, UUID(uuidString: id) != nil, !session.process.cwd.isEmpty else { return nil }
         self.id = id
-        title = session.title ?? session.project
+        title = session.name
         project = session.project
         folder = session.process.cwd
-        terminal = Scanner.environment("TERM_PROGRAM", of: session.process.pid)
+        host = session.host
+        hostBundle = session.hostBundle
+        terminal = host == nil ? Scanner.environment("TERM_PROGRAM", of: session.process.pid) : nil
         ended = Date()
     }
 
@@ -31,7 +37,12 @@ struct Resumable: Codable, Identifiable, Equatable {
         self.folder = folder
         self.ended = ended
         terminal = nil
+        host = nil
+        hostBundle = nil
     }
+
+    /// Where it comes back: the app it ran inside, the terminal it ran in, or whichever opens.
+    var place: String { host ?? terminal ?? "the default terminal" }
 
     /// What to type to bring it back.
     var command: String {

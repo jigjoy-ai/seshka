@@ -33,6 +33,9 @@ runs, a short tour shows where it lives and what each tab does.
 **Open sessions**
 
 - Shows every open session: whether it is working or idle, for how long, and what it has running.
+- Tells Claude Code inside an app from a session in your terminal. A conversation an app holds (the Build tab in
+  JigJoy, say) is listed under the app's name and comes back there, not in a terminal. An agent the app runs for
+  itself keeps no conversation, so it is never ended for waiting and has no way back.
 - Ends idle sessions in one click, or on its own once they have waited longer than you allow (two hours unless you
   change it; off until you turn it on).
 - Brings back a session it ended. Each one stays listed with a Resume button that opens a terminal in its folder with

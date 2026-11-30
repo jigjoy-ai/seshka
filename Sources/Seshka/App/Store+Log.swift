@@ -9,7 +9,7 @@ extension Store {
         for group in orphans + live { bySession[group.sessionID] = group.title ?? group.project }
         var places: [Int32: String] = [:]
         for session in sessions {
-            let name = session.title ?? session.project
+            let name = session.name
             places[session.process.pid] = name
             for proc in session.procs { places[proc.pid] = name }
             if let id = session.sessionID { bySession[id] = name }

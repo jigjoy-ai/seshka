@@ -180,7 +180,7 @@ struct RunningSessionCard: View {
                     .fill(dotColor)
                     .frame(width: 8, height: 8)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.title ?? session.project)
+                    Text(session.name)
                         .font(.system(size: 12.5, weight: .semibold))
                         .lineLimit(1)
                     Text(subtitle)
@@ -201,15 +201,19 @@ struct RunningSessionCard: View {
                     .buttonStyle(PillButtonStyle(tint: .red, filled: true))
                 } else {
                     Button("Kill") {
-                        // A session that is working, or whose state is unknown, takes a second click.
-                        if session.status == .idle {
+                        // A session that is working, or whose state is unknown, takes a second click. So
+                        // does one that cannot be brought back.
+                        if session.status == .idle && session.resumes {
                             store.kill(running: session)
                         } else {
                             confirming = true
                         }
                     }
                     .buttonStyle(PillButtonStyle(tint: .red))
-                    .help("End this session and what it has running. It can be resumed later with claude --resume.")
+                    .help(session.resumes
+                          ? "End this session and what it has running. "
+                            + (session.host.map { "Its conversation is kept: go on with it in \($0)." } ?? "It can be resumed later with claude --resume.")
+                          : "Stop this run. It keeps no conversation, so it cannot be resumed\(session.host.map { ": \($0) will see it stop" } ?? "").")
                 }
             }
             .padding(.horizontal, 10)
@@ -245,7 +249,8 @@ struct RunningSessionCard: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if session.title != nil { parts.append(session.project) }
+        if session.name != session.project { parts.append(session.project) }
+        if let origin = session.origin { parts.append(origin) }
         parts.append(statusText)
         parts.append("open \(humanAge(session.process.age))")
         parts.append(formatBytes(session.memory))

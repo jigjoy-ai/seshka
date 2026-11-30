@@ -20,9 +20,18 @@ enum Resumer {
         NSPasteboard.general.setString(session.command, forType: .string)
     }
 
-    /// Opens the session in the terminal it ran in, or in the one macOS opens .command files with.
-    /// Returns what went wrong, or nil.
+    /// Opens the session where it ran: the app it was inside, the terminal it ran in, or the one
+    /// macOS opens .command files with. Returns what went wrong, or nil.
     static func open(_ session: Resumable) -> String? {
+        if let host = session.host, let bundle = session.hostBundle {
+            // The app holds the conversation and starts Claude Code again itself: a terminal would
+            // open a second copy of it.
+            guard FileManager.default.fileExists(atPath: bundle) else {
+                return "\(host) is gone from \(Disk.abbreviate(bundle)). The command is on the clipboard instead."
+            }
+            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: bundle), configuration: NSWorkspace.OpenConfiguration())
+            return nil
+        }
         guard FileManager.default.fileExists(atPath: session.folder) else {
             return "Its folder is gone: \(Disk.abbreviate(session.folder))"
         }
