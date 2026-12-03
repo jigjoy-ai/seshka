@@ -20,6 +20,7 @@ check() {  # check <what> <text> <expected pattern>
 
 export HOME=/root
 mkdir -p "$HOME/.claude/sessions" "$HOME/shop" && cd "$HOME/shop"
+check "before anything is cleaned up there is nothing to sum up" "$("$seshka" recap 2>&1)" "cleaned up nothing yet"
 echo "== $("$seshka" version) on $(. /etc/os-release && echo "$PRETTY_NAME"), $(uname -m)"
 
 if command -v perl >/dev/null 2>&1; then
@@ -148,6 +149,11 @@ check "the service kills what closed sessions left running" "$(cat /tmp/watch.lo
 check "and it is gone" "$("$seshka" 2>&1)" "^Nothing is left running"
 out=$("$seshka" watch --clean-leftovers 2>&1; echo "exit $?")
 check "an option that kills is not guessed at" "$out" "needs a number of minutes"
+
+out=$("$seshka" recap 2>&1)
+check "the recap is of today" "$out" "^seshka, today:"
+check "it counts the processes killed" "$out" " [0-9]+  processes killed"
+check "and the sessions ended, with how many on its own" "$out" " 2  sessions ended \\(1 automatically\\)"
 
 out=$("$seshka" disk 2>&1; echo "exit $?")
 check "the disk command runs" "$out" "exit 0"

@@ -25,7 +25,14 @@ enum CLI {
                 print("not a worktree or scratch item of --disk: \(args.dropFirst().joined(separator: " "))")
                 exit(1)
             }
-            print(Disk.remove(item, context).map { "not removed: \($0)" } ?? "removed \(item.title)")
+            // Measured while it is still there, to count the room it gives back.
+            let bytes = Disk.size(of: item.paths)
+            if let complaint = Disk.remove(item, context) {
+                print("not removed: \(complaint)")
+            } else {
+                print("removed \(item.title), \(formatBytes(bytes)) of disk back")
+                count(History.Tally(disk: bytes))
+            }
             return
         }
         if args[0] == "--leftovers" || args[0] == "--clean" {
@@ -70,7 +77,10 @@ enum CLI {
             let forced = Killer.terminate([proc])
             let gone = !Killer.isRunning(pid)
             print("pid \(pid): \(gone ? "gone, freed \(formatBytes(proc.memory))" : "STILL RUNNING") (\(forced.isEmpty ? "exited on SIGTERM" : "needed SIGKILL"))")
-            if gone { CleanupLog.note(Cleanup(reason: .command, items: [Cleanup.Item(proc, place: place(of: proc, in: procs))])) }
+            if gone {
+                count(History.Tally(processes: 1, memory: proc.memory))
+                CleanupLog.note(Cleanup(reason: .command, items: [Cleanup.Item(proc, place: place(of: proc, in: procs))]))
+            }
         case "--kill-session":
             guard args.count == 2, let pid = Int32(args[1]),
                   let session = Scanner.sessions(procs: procs).first(where: { $0.process.pid == pid }) else {
@@ -85,6 +95,13 @@ enum CLI {
         default:
             break
         }
+    }
+
+    /// Adds to the numbers of what seshka cleaned up, next to what the app itself counted.
+    private static func count(_ tally: History.Tally) {
+        var history = History.load()
+        history.add(tally)
+        history.save()
     }
 
     /// What the plugin's commands run: the leftover processes in words, and killing them.
@@ -119,9 +136,7 @@ enum CLI {
         for proc in kept { print("- protected, left alone: pid \(proc.pid) \(proc.shortCommand)") }
         // Counted with what the app itself cleaned up.
         if !gone.isEmpty {
-            var history = History.load()
-            history.add(History.Tally(processes: gone.count, memory: freed))
-            history.save()
+            count(History.Tally(processes: gone.count, memory: freed))
             // And written down with the reason, next to what the app itself killed.
             let dead = Set(gone.map(\.pid))
             CleanupLog.note(Cleanup(reason: .command, items: groups.flatMap { group in

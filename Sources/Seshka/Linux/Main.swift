@@ -25,6 +25,8 @@ enum Main {
             Report.print()
         case "end":
             Report.end(Array(arguments.dropFirst()))
+        case "recap":
+            Recap.print()
         case "ended":
             Report.printEnded()
         case "protect", "unprotect":
@@ -52,6 +54,7 @@ enum Main {
           seshka kill <pid>      kill one process
           seshka end <pid>       end an open session and what it has running; it can be resumed
           seshka ended           the sessions seshka ended, and the command that brings each back
+          seshka recap           what seshka cleaned up in the last week: memory, processes, sessions, disk
           seshka disk            what sessions left on disk: worktrees, scratch files, caches
           seshka remove <id>     remove a worktree or scratch item that `seshka disk` listed
           seshka protect [word]  never kill in bulk a process whose command has this word; alone, lists them

@@ -82,6 +82,7 @@ There is no menu bar on a server, so on Linux seshka is a command:
     seshka clean --here     only what was left in this folder
     seshka kill <pid>       kill one process
     seshka end <pid>        end an open session; `seshka ended` gives the command that resumes it
+    seshka recap            what seshka cleaned up in the last week: memory, processes, sessions, disk
     seshka disk             worktrees, scratch files and caches that sessions left on disk
     seshka protect <word>   never kill in bulk a process whose command has this word
 
