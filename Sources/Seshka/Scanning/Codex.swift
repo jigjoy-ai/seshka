@@ -31,6 +31,12 @@ enum Codex {
         command.contains("codex app-server")
     }
 
+    /// A server started to be talked to over a pipe by whoever started it, an app for one. It listens
+    /// nowhere, so it serves nobody else.
+    static func isOwnServer(_ command: String) -> Bool {
+        isServer(command) && !command.contains("--listen") && !command.contains("app-server daemon")
+    }
+
     // MARK: - Which thread
 
     private static let lock = NSLock()

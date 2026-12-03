@@ -36,9 +36,9 @@ runs, a short tour shows where it lives and what each tab does.
 
 - Shows every open session, Claude Code's and Codex's: whether it is working or idle, for how long, and what it has
   running.
-- Tells Claude Code inside an app from a session in your terminal. A conversation an app holds (the Build tab in
-  JigJoy, say) is listed under the app's name and comes back there, not in a terminal. An agent the app runs for
-  itself keeps no conversation, so it is never ended for waiting and has no way back.
+- Tells Claude Code or Codex inside an app from a session in your terminal. A conversation an app holds (the Build
+  tab in JigJoy, say) is listed under the app's name and comes back there, not in a terminal. An agent the app runs
+  for itself keeps no conversation, so it is never ended for waiting and has no way back.
 - Ends idle sessions in one click, or on its own once they have waited longer than you allow (two hours unless you
   change it; off until you turn it on).
 - Brings back a session it ended. Each one stays listed with a Resume button that opens a terminal in its folder with
@@ -121,7 +121,10 @@ while a command is running, by closing its terminal for one, what it started wit
 keeps running; that is what gets listed. An open Codex session shows whether it is working or waiting, read
 from the conversation Codex keeps in `~/.codex/sessions`. It counts as waiting from the last thing written to
 that conversation, and idle Codex sessions are ended like Claude Code's, by click or automatically;
-`codex resume` brings one back. The background server of the Codex app is not treated as a session.
+`codex resume` brings one back. The background server of the Codex app is not treated as a session; a server an
+app starts for itself is, as that app's. A window closed while Codex is working does not stop the work: the server
+goes on with it and keeps what it started until the turn ends. That shows on the Sessions tab under Codex, with a
+button to kill it, and not as leftover.
 
 On disk, nothing is removed without a click, and nothing that is in use is offered: not a worktree a session or
 a process runs in, not the scratch files of a session that is open or wrote to them within the hour. A worktree

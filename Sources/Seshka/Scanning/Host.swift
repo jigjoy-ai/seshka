@@ -1,8 +1,9 @@
 import Foundation
 
-/// Claude Code that somebody else runs. An app can start `claude` for itself, with nobody typing into
-/// it: JigJoy does for its agents, an editor does for its side panel. Such a run is not a session in a
-/// terminal, and treating it as one gives it a wrong name and a way back that does not exist.
+/// An agent that somebody else runs. An app can start `claude` or `codex` for itself, with nobody
+/// typing into it: JigJoy does for its agents and its tabs, an editor does for its side panel. Such a
+/// run is not a session in a terminal, and treating it as one gives it a wrong name and a way back
+/// that does not exist.
 enum Host {
     /// The app above this process, as its bundle ("/Applications/JigJoy.app"), or nil when no app is.
     /// `parent` and `paths` cover the user's own processes, which is as far as this needs to look.
@@ -33,7 +34,7 @@ enum Host {
     static func agentName(_ host: String) -> String { "\(host) agent" }
 
     /// What a conversation inside an app is called until it has a title.
-    static func conversationName(_ host: String) -> String { "Claude Code in \(host)" }
+    static func conversationName(_ host: String, _ harness: Harness = .claude) -> String { "\(harness.name) in \(host)" }
 
     /// How `claude` was started, read from its command line.
     struct Start {

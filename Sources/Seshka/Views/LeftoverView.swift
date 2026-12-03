@@ -93,6 +93,8 @@ struct CleanView: View {
 struct SessionCard: View {
     @EnvironmentObject private var store: Store
     let group: SessionGroup
+    /// Said under the card's heading, when the list it is in has something to add about it.
+    var note: String?
 
     private var killable: [Proc] { group.procs.filter { !store.isProtected($0) } }
 
@@ -114,6 +116,12 @@ struct SessionCard: View {
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    if let note {
+                        Text(note)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 8)
                 if !killable.isEmpty {

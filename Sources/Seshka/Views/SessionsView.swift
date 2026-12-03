@@ -40,7 +40,7 @@ struct SessionsView: View {
                             }
                             // Background processes whose session could not be matched to an open one.
                             ForEach(store.live.filter { $0.harness == harness }) { group in
-                                SessionCard(group: group)
+                                SessionCard(group: group, note: note(for: group))
                             }
                         }
                         if !store.ended.isEmpty {
@@ -52,6 +52,15 @@ struct SessionsView: View {
                 }
             }
         }
+    }
+
+    /// Codex goes on with a turn after its window is closed, and keeps what the turn started until
+    /// it ends. Claude Code's are said nothing about: there the session only could not be read.
+    private func note(for group: SessionGroup) -> String? {
+        // A window whose thread could not be told may be the one that shows this.
+        guard group.harness == .codex,
+              store.sessions.allSatisfy({ $0.harness != .codex || $0.sessionID != nil }) else { return nil }
+        return "No open Codex session shows this conversation, but Codex is still running it."
     }
 
     /// What each agent has open, said next to its name.

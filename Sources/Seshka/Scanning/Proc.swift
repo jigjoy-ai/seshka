@@ -133,7 +133,7 @@ struct RunningSession: Identifiable {
     /// inside an app is named after the app, since its folder alone ("~") says little.
     var name: String {
         if let title { return title }
-        if let host, headless, resumes { return Host.conversationName(host) }
+        if let host, headless, resumes { return Host.conversationName(host, harness) }
         return project
     }
 
@@ -141,7 +141,7 @@ struct RunningSession: Identifiable {
     var origin: String? {
         guard headless else { return nil }
         guard let host else { return "headless run" }
-        guard name != Host.conversationName(host), name != Host.agentName(host) else { return nil }
+        guard name != Host.conversationName(host, harness), name != Host.agentName(host) else { return nil }
         // A conversation lives in the app; a run without one is only started by it.
         return resumes ? "in \(host)" : "run by \(host)"
     }

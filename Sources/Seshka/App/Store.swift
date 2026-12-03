@@ -233,7 +233,8 @@ final class Store: ObservableObject {
             let sessions = Scanner.sessions(procs: procs)
                 .sorted { ($0.idleSeconds() ?? -1, $0.process.age) > ($1.idleSeconds() ?? -1, $1.process.age) }
             // Background processes whose session could not be matched to an open one still get listed.
-            let matched = Set(sessions.compactMap(\.sessionID))
+            // A Codex window may show several threads; what any of them runs is listed with the window.
+            let matched = Set(sessions.compactMap(\.sessionID)).union(sessions.flatMap { $0.procs.map(\.sessionID) })
             let live = Scanner.group(procs.filter { $0.sessionAlive && $0.age >= minLiveAge && !matched.contains($0.sessionID) })
             await MainActor.run {
                 withAnimation(Store.listAnimation) {

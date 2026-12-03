@@ -4,11 +4,17 @@ extension Scanner {
     /// Every open Codex session, with the background processes from `procs` that belong to it.
     static func codexSessions(procs: [Proc]) -> [RunningSession] {
         let uid = String(getuid())
-        var codex: [(pid: Int32, ppid: Int32, age: Int)] = []
-        for line in Shell.run("/bin/ps", ["-U", uid, "-o", "pid=,ppid=,etime=,comm="]).split(separator: "\n") {
-            guard let f = fields(line, 4), let pid = Int32(f[0]), let ppid = Int32(f[1]),
-                  (f[3] as NSString).lastPathComponent == "codex" else { continue }
-            codex.append((pid, ppid, seconds(fromElapsed: f[2])))
+        var codex: [(pid: Int32, ppid: Int32, age: Int, terminal: Bool)] = []
+        // Every process of the user's, to see what is above each Codex process.
+        var parent: [Int32: Int32] = [:]
+        var paths: [Int32: String] = [:]
+        for line in Shell.run("/bin/ps", ["-U", uid, "-o", "pid=,ppid=,etime=,tty=,comm="]).split(separator: "\n") {
+            guard let f = fields(line, 5), let pid = Int32(f[0]), let ppid = Int32(f[1]) else { continue }
+            parent[pid] = ppid
+            paths[pid] = f[4]
+            guard (f[4] as NSString).lastPathComponent == "codex" else { continue }
+            // ps prints ?? for a process with no terminal.
+            codex.append((pid, ppid, seconds(fromElapsed: f[2]), !f[3].hasPrefix("?")))
         }
         guard !codex.isEmpty else { return [] }
 
@@ -22,8 +28,15 @@ extension Scanner {
         func process(_ pid: Int32, age: Int) -> CodexWindows.Process {
             CodexWindows.Process(pid: pid, started: ProcessStart.date(of: pid) ?? Date().addingTimeInterval(-Double(age)))
         }
+        // A server an app started for itself, to talk to over a pipe, is that app's session and no
+        // window's: JigJoy runs one for each Codex tab. By the server's process: the app's bundle.
+        var hosts: [Int32: String] = [:]
+        for entry in codex where !entry.terminal && Codex.isOwnServer(commands[entry.pid] ?? "") {
+            hosts[entry.pid] = Host.bundle(above: entry.pid, parent: parent, paths: paths)
+        }
         // The threads the background server holds, to be handed to the windows that show them.
-        let servers = codex.filter { Codex.isServer(commands[$0.pid] ?? "") }.map { process($0.pid, age: $0.age) }
+        let servers = codex.filter { Codex.isServer(commands[$0.pid] ?? "") && hosts[$0.pid] == nil }
+            .map { process($0.pid, age: $0.age) }
         let served = servers.flatMap { server in
             Codex.threads(of: server.pid).compactMap { thread in
                 Codex.taken(thread).map { CodexWindows.Served(thread: thread, server: server, taken: $0) }
@@ -31,7 +44,9 @@ extension Scanner {
         }
         // A codex process started by another one is part of that session, not a session of its own.
         let pids = Set(codex.map(\.pid))
-        let sessions = codex.filter { !pids.contains($0.ppid) && Codex.isSession(commands[$0.pid] ?? "") }
+        let sessions = codex.filter {
+            !pids.contains($0.ppid) && (Codex.isSession(commands[$0.pid] ?? "") || hosts[$0.pid] != nil)
+        }
 
         var threads: [Int32: [String]] = [:]
         var folders: [Int32: String] = [:]
@@ -40,7 +55,8 @@ extension Scanner {
             folders[entry.pid] = OpenFiles.folder(of: entry.pid)
         }
         // A window holds no thread itself: the server does.
-        let windows = sessions.filter { threads[$0.pid]?.isEmpty ?? true }.map { process($0.pid, age: $0.age) }
+        let windows = sessions.filter { hosts[$0.pid] == nil && (threads[$0.pid]?.isEmpty ?? true) }
+            .map { process($0.pid, age: $0.age) }
         for (pid, shown) in CodexWindows.threads(of: windows, served: served, servers: servers) {
             // In the order it took them up.
             threads[pid] = shown.sorted { (Codex.taken($0) ?? .distantFuture) < (Codex.taken($1) ?? .distantFuture) }
@@ -61,6 +77,10 @@ extension Scanner {
                 project = folder.isEmpty ? Harness.codex.name : (folder as NSString).lastPathComponent
             }
             let state = status(of: mine)
+            // It cannot have waited longer than it has been open: a conversation taken up again after
+            // days starts waiting now, not when it was last written to.
+            let since = state.since.map { max($0, Date().addingTimeInterval(-Double(entry.age))) }
+            let hostBundle = hosts[entry.pid]
 
             var process = Proc(pid: entry.pid, ppid: entry.ppid, age: entry.age, sessionID: main?.thread ?? "no-session",
                                sessionAlive: true, command: commands[entry.pid] ?? "codex", harness: .codex)
@@ -72,8 +92,12 @@ extension Scanner {
                 project: project,
                 title: info?.title,
                 status: state.status,
-                statusSince: state.since,
-                procs: procs.filter { $0.sessionAlive && $0.age >= 60 && $0.harness == .codex && mine.contains($0.sessionID) }
+                statusSince: since,
+                procs: procs.filter { $0.sessionAlive && $0.age >= 60 && $0.harness == .codex && mine.contains($0.sessionID) },
+                host: hostBundle.map(Host.name(ofBundle:)),
+                hostBundle: hostBundle,
+                // Nobody types into it: the app does.
+                headless: hostBundle != nil
             )
         }
     }
