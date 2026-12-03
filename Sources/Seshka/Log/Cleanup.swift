@@ -18,11 +18,13 @@ struct Cleanup: Codable, Identifiable, Equatable {
         case idleAutomatic
         /// The Claude Code plugin said the session ended, and the switch is on.
         case sessionEnded
+        /// Left running by a closed session for longer than the limit, and the service was told to kill such.
+        case leftAutomatic
         /// `seshka --clean` and its kind, which is also what /seshka:clean runs.
         case command
 
         /// Whether seshka did it without being asked at that moment.
-        var automatic: Bool { self == .idleAutomatic || self == .sessionEnded }
+        var automatic: Bool { self == .idleAutomatic || self == .sessionEnded || self == .leftAutomatic }
     }
 
     struct Item: Codable, Identifiable, Equatable {
@@ -78,6 +80,7 @@ struct Cleanup: Codable, Identifiable, Equatable {
         case .idle: "You ended the idle sessions"
         case .idleAutomatic: "Idle for over \(detail ?? "the limit"), ended automatically"
         case .sessionEnded: "Its session ended, killed automatically"
+        case .leftAutomatic: "Left running for over \(detail ?? "the limit"), killed automatically"
         case .command: "Killed from the command line or /seshka:clean"
         }
     }

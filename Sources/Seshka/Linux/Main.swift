@@ -58,12 +58,14 @@ enum Main {
           seshka unprotect <word>
           seshka watch           keep watching, as a service. With:
               --clean-ended        kill what a session leaves running the moment it ends (needs the plugin)
+              --clean-leftovers <min>  kill whatever closed sessions left running, once it has been left this long
               --end-idle <min>     end sessions that have waited longer than this
               --every <seconds>    how often to look (5 unless said)
           seshka service install [the same options]   run `seshka watch` in the background, from login on
           seshka service remove | status
           seshka version
 
-        Nothing is killed unless you say so here. https://seshka.dev
+        Nothing is killed unless you say so here: the three options of watch are the only way seshka kills
+        on its own. https://seshka.dev
         """
 }

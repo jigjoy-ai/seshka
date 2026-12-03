@@ -85,14 +85,20 @@ There is no menu bar on a server, so on Linux seshka is a command:
     seshka disk             worktrees, scratch files and caches that sessions left on disk
     seshka protect <word>   never kill in bulk a process whose command has this word
 
-What the Mac app does by itself while it sits in the menu bar, `seshka watch` does as a service. Both of its
-switches are off unless you name them:
+What the Mac app does by itself while it sits in the menu bar, `seshka watch` does as a service. To have it clean
+up on its own, with nothing else to set up:
 
-    seshka service install --clean-ended --end-idle 120
+    seshka service install --clean-leftovers 10 --end-idle 120
 
-`--clean-ended` kills what a session left running the moment it ends (it needs the plugin, below), and
-`--end-idle 120` ends sessions that have waited for two hours. The service is your own (`systemctl --user`), needs
-no root, and logs what it did to `journalctl --user -u seshka`. `seshka service remove` takes it away.
+Each switch is off unless you name it:
+
+- `--clean-leftovers 10` kills whatever closed sessions left running, once it has been left for ten minutes
+  (`0` for at once). It needs no plugin, and covers Codex and sessions that crashed.
+- `--clean-ended` kills what a session left running the moment it ends. It needs the plugin, below.
+- `--end-idle 120` ends sessions that have waited for two hours. `seshka ended` says how to resume each.
+
+Protected processes are never killed by any of them. The service is your own (`systemctl --user`), needs no root,
+and logs what it did to `journalctl --user -u seshka`. `seshka service remove` takes it away.
 
 It finds processes the same way as on a Mac, reading `/proc` instead of asking `ps`. The Claude Code plugin works
 with it unchanged. Keeping the machine awake and the picture to share are only in the Mac app.

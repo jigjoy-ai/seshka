@@ -6,7 +6,7 @@ enum Act {
     /// Kills, and returns what is gone. `session` is the one among them that is the agent's own
     /// process of an open session.
     @discardableResult
-    static func kill(_ procs: [Proc], reason: Cleanup.Reason, place: String, session: Int32? = nil) -> [Proc] {
+    static func kill(_ procs: [Proc], reason: Cleanup.Reason, detail: String? = nil, place: String, session: Int32? = nil) -> [Proc] {
         Killer.terminate(procs)
         let gone = procs.filter { !Killer.isRunning($0.pid) }
         guard !gone.isEmpty else { return [] }
@@ -15,7 +15,7 @@ enum Act {
         history.add(History.Tally(processes: gone.count - ended, sessions: ended, automatic: reason.automatic ? ended : 0,
                                   memory: gone.reduce(UInt64(0)) { $0 + $1.memory }))
         history.save()
-        CleanupLog.note(Cleanup(reason: reason, items: gone.map { Cleanup.Item($0, place: place, session: $0.pid == session) }))
+        CleanupLog.note(Cleanup(reason: reason, detail: detail, items: gone.map { Cleanup.Item($0, place: place, session: $0.pid == session) }))
         return gone
     }
 

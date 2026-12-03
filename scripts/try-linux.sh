@@ -126,6 +126,29 @@ kill "$watch"
 check "the service ends a session idle past the limit" "$(cat /tmp/watch.log)" "^Ended .*idle for 2h"
 check "and nothing of it is left" "$("$seshka" 2>&1)" "^Nothing is left running"
 
+# Left on its own: the service kills what closed sessions left, with no plugin to tell it anything.
+/tmp/bin/claude /tmp/standin.sh &
+claude=$!
+sleep 1
+kill "$claude"; sleep 1
+"$seshka" watch --clean-leftovers 1 --every 1 > /tmp/watch.log 2>&1 &
+watch=$!
+sleep 4
+kill "$watch"
+check "what was left is given the time it was promised" "$("$seshka" 2>&1)" "Left running by closed sessions: 1 process"
+"$seshka" protect "$port" >/dev/null
+"$seshka" watch --clean-leftovers 0 --every 1 > /tmp/watch.log 2>&1 &
+watch=$!
+sleep 4
+check "the service leaves a protected process alone" "$("$seshka" 2>&1)" "Left running by closed sessions: 1 process"
+"$seshka" unprotect "$port" >/dev/null
+sleep 4
+kill "$watch"
+check "the service kills what closed sessions left running" "$(cat /tmp/watch.log)" "is closed: killed 1 process"
+check "and it is gone" "$("$seshka" 2>&1)" "^Nothing is left running"
+out=$("$seshka" watch --clean-leftovers 2>&1; echo "exit $?")
+check "an option that kills is not guessed at" "$out" "needs a number of minutes"
+
 out=$("$seshka" disk 2>&1; echo "exit $?")
 check "the disk command runs" "$out" "exit 0"
 [ "$failed" = 0 ] && echo "== all passed" || echo "== SOMETHING FAILED"
