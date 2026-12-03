@@ -43,7 +43,7 @@ enum Scanner {
         var paths: [Int32: String] = [:]
         var parent: [Int32: Int32] = [:]
         var groups: [Int32: Int32] = [:]
-        for line in Shell.run("/bin/ps", ["-A", "-o", "pid=,ppid=,pgid=,comm="]).split(separator: "\n") {
+        for line in ProcessTable.ps(["-A", "-o", "pid=,ppid=,pgid=,comm="]).split(separator: "\n") {
             guard let f = fields(line, 4), let pid = Int32(f[0]), let ppid = Int32(f[1]), let pgid = Int32(f[2]) else { continue }
             comm[pid] = (f[3] as NSString).lastPathComponent
             paths[pid] = f[3]
@@ -53,7 +53,7 @@ enum Scanner {
 
         var commands: [Int32: String] = [:]
         var ages: [Int32: Int] = [:]
-        for line in Shell.run("/bin/ps", ["ww", "-U", uid, "-o", "pid=,etime=,command="]).split(separator: "\n") {
+        for line in ProcessTable.ps(["ww", "-U", uid, "-o", "pid=,etime=,command="]).split(separator: "\n") {
             guard let f = fields(line, 3), let pid = Int32(f[0]) else { continue }
             ages[pid] = seconds(fromElapsed: f[1])
             commands[pid] = f[2]
@@ -107,7 +107,7 @@ enum Scanner {
 
         // The "e" flag appends each process's environment to its command line.
         // macOS only allows that for the current user's own processes.
-        let withEnv = Shell.run("/bin/ps", ["eww", "-U", uid, "-o", "pid=,ppid=,etime=,command="])
+        let withEnv = ProcessTable.ps(["eww", "-U", uid, "-o", "pid=,ppid=,etime=,command="])
         for line in withEnv.split(separator: "\n") {
             guard let f = fields(line, 4), let pid = Int32(f[0]), let ppid = Int32(f[1]) else { continue }
             // Look for the markers only in the environment, not in the command's own
@@ -339,28 +339,15 @@ enum Scanner {
                 procs[i].memory += Footprint.bytes(of: helper.pid)
             }
         }
-        let pidList = procs.flatMap { [$0.pid] + $0.helpers.map(\.pid) }.map(String.init).joined(separator: ",")
+        let everyone = procs.flatMap { [$0.pid] + $0.helpers.map(\.pid) }
 
-        var current: Int?
-        let mains = procs.map { String($0.pid) }.joined(separator: ",")
-        for line in Shell.run("/usr/sbin/lsof", ["-a", "-d", "cwd", "-p", mains, "-Fpn"]).split(separator: "\n") {
-            if line.hasPrefix("p") {
-                current = Int32(line.dropFirst()).flatMap { index[$0] }
-            } else if line.hasPrefix("n"), let i = current {
-                procs[i].cwd = String(line.dropFirst())
-            }
+        for (pid, folder) in ProcessTable.folders(of: procs.map(\.pid)) {
+            if let i = index[pid] { procs[i].cwd = folder }
         }
-
-        current = nil
-        let listening = Shell.run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-p", pidList, "-Fpn"])
-        for line in listening.split(separator: "\n") {
-            if line.hasPrefix("p") {
-                current = Int32(line.dropFirst()).flatMap { index[$0] }
-            } else if line.hasPrefix("n"), let i = current,
-                      let port = line.split(separator: ":").last.map(String.init),
-                      !procs[i].ports.contains(port) {
-                procs[i].ports.append(port)
-            }
+        // A helper's ports are listed with the process it was folded into.
+        for (pid, ports) in ProcessTable.listening(of: everyone) {
+            guard let i = index[pid] else { continue }
+            for port in ports where !procs[i].ports.contains(port) { procs[i].ports.append(port) }
         }
         for i in procs.indices {
             procs[i].worktree = Worktree.containing(procs[i].cwd)

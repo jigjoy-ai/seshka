@@ -1,6 +1,11 @@
 import Foundation
 
 enum Shell {
+    /// The text as one word of a shell command, whatever is in it.
+    static func quoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
     static func run(_ path: String, _ args: [String], environment: [String: String] = [:]) -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)

@@ -18,7 +18,7 @@ extension Scanner {
         // Every process of the user's, to see what is above each Claude Code process.
         var parent: [Int32: Int32] = [:]
         var paths: [Int32: String] = [:]
-        for line in Shell.run("/bin/ps", ["-U", uid, "-o", "pid=,ppid=,etime=,tty=,comm="]).split(separator: "\n") {
+        for line in ProcessTable.ps(["-U", uid, "-o", "pid=,ppid=,etime=,tty=,comm="]).split(separator: "\n") {
             guard let f = fields(line, 5), let pid = Int32(f[0]), let ppid = Int32(f[1]) else { continue }
             parent[pid] = ppid
             paths[pid] = f[4]
@@ -33,7 +33,7 @@ extension Scanner {
 
         let list = claude.map { String($0.pid) }.joined(separator: ",")
         var commands: [Int32: String] = [:]
-        for line in Shell.run("/bin/ps", ["ww", "-p", list, "-o", "pid=,command="]).split(separator: "\n") {
+        for line in ProcessTable.ps(["ww", "-p", list, "-o", "pid=,command="]).split(separator: "\n") {
             guard let f = fields(line, 2), let pid = Int32(f[0]) else { continue }
             commands[pid] = f[1]
         }
@@ -95,7 +95,7 @@ extension Scanner {
         var started: [Int32: String] = [:]
         let utc = ["TZ": "UTC", "LC_ALL": "C"]
         let list = pids.map(String.init).joined(separator: ",")
-        for line in Shell.run("/bin/ps", ["-p", list, "-o", "pid=,lstart="], environment: utc).split(separator: "\n") {
+        for line in ProcessTable.ps(["-p", list, "-o", "pid=,lstart="], environment: utc).split(separator: "\n") {
             guard let f = fields(line, 2), let pid = Int32(f[0]) else { continue }
             started[pid] = squeeze(f[1])
         }
@@ -105,7 +105,7 @@ extension Scanner {
             guard let data = FileManager.default.contents(atPath: "\(home)/.claude/sessions/\(pid).json"),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   // PIDs get reused: the record must be about the process that is running now.
-                  let recorded = json["procStart"] as? String, squeeze(recorded) == started[pid] else { continue }
+                  (json["procStart"] as? String).map({ squeeze($0) == started[pid] }) ?? false || Platform.isRecord(json, of: pid) else { continue }
             records[pid] = json
         }
         return records

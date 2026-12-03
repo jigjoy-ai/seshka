@@ -11,9 +11,7 @@ enum Resumer {
         "Apple_Terminal": "com.apple.Terminal",
     ]
 
-    nonisolated static func quoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
+    nonisolated static func quoted(_ text: String) -> String { Shell.quoted(text) }
 
     static func copy(_ session: Resumable) {
         NSPasteboard.general.clearContents()

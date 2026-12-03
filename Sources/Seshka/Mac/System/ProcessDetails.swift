@@ -1,25 +1,5 @@
 import Foundation
 
-/// Where a process sends its output.
-enum Output {
-    /// ".../claude-<user>/<project>/<session>/tasks/<command>.output"
-    private static let pattern = #//claude-\d+/[^/]+/([0-9a-fA-F]{8}-[0-9a-fA-F-]{27})/tasks/[^/]+$/#
-
-    /// The session whose command output this process still writes, or nil.
-    static func session(of pid: Int32) -> String? {
-        for descriptor in [Int32(1), 2] {
-            var info = vnode_fdinfowithpath()
-            let size = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
-            guard proc_pidfdinfo(pid, descriptor, PROC_PIDFDVNODEPATHINFO, &info, size) == size else { continue }
-            let path = withUnsafeBytes(of: &info.pvip.vip_path) { raw in
-                String(cString: raw.bindMemory(to: CChar.self).baseAddress!)
-            }
-            if let match = path.firstMatch(of: pattern) { return String(match.1) }
-        }
-        return nil
-    }
-}
-
 enum Footprint {
     /// Physical memory footprint of a process in bytes, or 0 if it cannot be read.
     /// Unlike the RSS column of `ps`, this counts compressed and VM-backed memory,
@@ -57,6 +37,16 @@ enum OpenFiles {
             if !path.isEmpty { paths.append(path) }
         }
         return paths
+    }
+
+    /// The file behind one descriptor of a process (1 is its output), or nil when it is not a file.
+    static func path(of pid: Int32, descriptor: Int32) -> String? {
+        var info = vnode_fdinfowithpath()
+        let size = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
+        guard proc_pidfdinfo(pid, descriptor, PROC_PIDFDVNODEPATHINFO, &info, size) == size else { return nil }
+        return withUnsafeBytes(of: &info.pvip.vip_path) { raw in
+            String(cString: raw.bindMemory(to: CChar.self).baseAddress!)
+        }
     }
 
     /// The folder a process works in, or "" when it cannot be read.

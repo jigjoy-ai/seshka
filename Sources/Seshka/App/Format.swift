@@ -1,9 +1,4 @@
-import AppKit
-
-func copyToClipboard(_ text: String) {
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(text, forType: .string)
-}
+import Foundation
 
 func formatBytes(_ bytes: UInt64) -> String {
     let mb = Double(bytes) / 1_048_576

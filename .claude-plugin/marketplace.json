@@ -6,11 +6,11 @@
 	"plugins": [
 		{
 			"name": "seshka",
-			"description": "Ties Claude Code to seshka, the macOS menu bar app that kills what closed sessions left running.",
+			"description": "Ties Claude Code to seshka (a macOS menu bar app, a command on Linux), which kills what closed sessions left running.",
 			"source": "./claude-plugin"
 		}
 	],
 	"metadata": {
-		"description": "The Claude Code plugin of seshka, the macOS menu bar app that kills what closed sessions left running."
+		"description": "The Claude Code plugin of seshka (a macOS menu bar app, a command on Linux), which kills what closed sessions left running."
 	}
 }

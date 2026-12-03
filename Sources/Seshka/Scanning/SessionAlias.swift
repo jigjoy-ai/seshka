@@ -11,7 +11,7 @@ enum SessionAlias {
     private static let key = "sessionAliases"
     private static let limit = 400
     private static let lock = NSLock()
-    private static var known: [String: String] = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+    private static var known: [String: String] = Platform.saved.dictionary(forKey: key) as? [String: String] ?? [:]
 
     static func note(_ old: String, is current: String) {
         guard old != current, old != "no-session" else { return }
@@ -21,7 +21,7 @@ enum SessionAlias {
         // Rarely full. When it is, start over: what is running now is noted again on the next scan.
         if known.count >= limit { known = [:] }
         known[old] = current
-        UserDefaults.standard.set(known, forKey: key)
+        Platform.saved.set(known, forKey: key)
     }
 
     static func current(_ session: String) -> String {

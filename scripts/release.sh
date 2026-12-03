@@ -125,6 +125,9 @@ if [ "${FORCE:-}" = 1 ]; then
         --paths "/Seshka-$VERSION.zip" >/dev/null
 fi
 
+# The Linux version goes out with every release, under the same number. SKIP_LINUX=1 leaves it as it is.
+[ "${SKIP_LINUX:-}" = 1 ] || scripts/release-linux.sh
+
 echo
 echo "seshka $VERSION is published:"
 echo "  https://seshka.dev/download/Seshka.dmg   ->  $DOWNLOADS/Seshka.dmg"

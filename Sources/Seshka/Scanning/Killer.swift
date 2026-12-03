@@ -2,7 +2,7 @@ import Foundation
 
 enum Killer {
     static func isRunning(_ pid: Int32) -> Bool {
-        kill(pid, 0) == 0 || errno == EPERM
+        (kill(pid, 0) == 0 || errno == EPERM) && !ProcessTable.hasEnded(pid)
     }
 
     /// PIDs get reused, so make sure the PID still belongs to the process the user saw.
@@ -11,7 +11,7 @@ enum Killer {
     }
 
     private static func stillRuns(_ pid: Int32, as command: String) -> Bool {
-        let now = Shell.run("/bin/ps", ["ww", "-p", String(pid), "-o", "command="])
+        let now = ProcessTable.ps(["ww", "-p", String(pid), "-o", "command="])
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return !now.isEmpty && now == command
     }

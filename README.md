@@ -3,11 +3,11 @@
 **Kill what Claude Code left behind.**
 
 Claude Code sessions end. The dev servers, watchers and emulators they started don't.
-seshka is a free macOS menu bar app that finds them and kills them.
+seshka is a free macOS menu bar app, and a command on Linux, that finds them and kills them.
 
 ![seshka listing 27 leftover processes from 7 closed sessions, and the same popover after killing them: Freed 5.6 GB](docs/screenshot.png)
 
-**[Download for macOS](https://seshka.dev/download/Seshka.dmg)** · [Documentation](https://seshka.dev/docs) · [Questions and answers](https://seshka.dev/docs#faq)
+**[Download for macOS](https://seshka.dev/download/Seshka.dmg)** · [Linux](#linux) · [Documentation](https://seshka.dev/docs) · [Questions and answers](https://seshka.dev/docs#faq)
 
 ## Install
 
@@ -18,6 +18,8 @@ with a notification and a red dot on its icon, and installs it when you click Re
 
 The doll in the menu bar is open while something is left behind, and closed when your Mac is clean. The first time it
 runs, a short tour shows where it lives and what each tab does.
+
+On Linux it is one line: see [Linux](#linux).
 
 ## What it does
 
@@ -66,6 +68,39 @@ runs, a short tour shows where it lives and what each tab does.
 - Keeps count of what it cleaned up over the last week and makes a picture of it to share: memory freed, processes
   killed, sessions ended, disk cleaned. Only the numbers are on it.
 
+## Linux
+
+    curl -fsSL https://seshka.dev/install.sh | sh
+
+That puts one file, `seshka`, in `~/.local/bin`. It is complete in itself: nothing else is installed, and it runs on
+any distribution, on x86-64 and arm64. Run the same line again to update it.
+
+There is no menu bar on a server, so on Linux seshka is a command:
+
+    seshka                  what closed sessions left running, and the sessions that are open
+    seshka clean            kill what was left running, except protected processes
+    seshka clean --here     only what was left in this folder
+    seshka kill <pid>       kill one process
+    seshka end <pid>        end an open session; `seshka ended` gives the command that resumes it
+    seshka disk             worktrees, scratch files and caches that sessions left on disk
+    seshka protect <word>   never kill in bulk a process whose command has this word
+
+What the Mac app does by itself while it sits in the menu bar, `seshka watch` does as a service. Both of its
+switches are off unless you name them:
+
+    seshka service install --clean-ended --end-idle 120
+
+`--clean-ended` kills what a session left running the moment it ends (it needs the plugin, below), and
+`--end-idle 120` ends sessions that have waited for two hours. The service is your own (`systemctl --user`), needs
+no root, and logs what it did to `journalctl --user -u seshka`. `seshka service remove` takes it away.
+
+It finds processes the same way as on a Mac, reading `/proc` instead of asking `ps`. The Claude Code plugin works
+with it unchanged. Keeping the machine awake and the picture to share are only in the Mac app.
+
+The Linux version is new. It was tested in containers (Ubuntu, Debian, Alpine) against a stand-in for Claude Code,
+not yet through weeks of real use. If it misses a process or lists one that is not a session's,
+[open an issue](https://github.com/jigjoy-ai/seshka/issues).
+
 ## The Claude Code plugin
 
 seshka works on its own. With its plugin, Claude Code and seshka also talk to each other:
@@ -87,9 +122,9 @@ or from a terminal:
     claude plugin install seshka@seshka
 
 The plugin is three small shell scripts in [`claude-plugin`](claude-plugin). When a session ends it leaves an empty
-file named after the session in `~/Library/Application Support/Seshka/ended`, which seshka watches. When one starts it
-reads the list seshka writes after every scan. The commands run seshka's own command line. It needs seshka 0.6.0 or
-newer.
+file named after the session in `~/Library/Application Support/Seshka/ended` (`~/.local/share/seshka/ended` on
+Linux), which seshka watches. When one starts it reads the list seshka writes after every scan. The commands run
+seshka's own command line. It needs seshka 0.6.0 or newer. On Linux the first two need `seshka watch` running.
 
 A session ended by `kill -9`, or by Claude Code crashing, never gets to say so. What it left is found the way seshka
 has always found it, and waits on the Leftover tab.
@@ -170,6 +205,12 @@ More in the [documentation](https://seshka.dev/docs#faq).
 
     scripts/build.sh
     open build/Seshka.app
+
+For Linux, with Docker running: `scripts/build-linux.sh` leaves both programs in `dist/linux`, and
+`scripts/try-linux.sh` checks one inside a container.
+
+The code is one Swift package. `Sources/Seshka/Mac` is the app and what only a Mac has, `Sources/Seshka/Linux` is the
+command, the service and reading `/proc`; everything else is shared.
 
 ## License
 

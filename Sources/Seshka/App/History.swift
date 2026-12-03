@@ -60,8 +60,7 @@ struct History: Codable, Equatable {
     // MARK: - On disk
 
     static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Seshka/history.json")
+        Platform.dataFolder.appendingPathComponent("history.json")
     }
 
     static func load() -> History {

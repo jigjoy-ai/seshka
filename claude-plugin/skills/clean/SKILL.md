@@ -1,5 +1,5 @@
 ---
-description: Kill what closed Claude Code sessions left running on this Mac, through the seshka app. Only when the user asks for it.
+description: Kill what closed Claude Code sessions left running on this machine, through seshka. Only when the user asks for it.
 argument-hint: "[here]"
 disable-model-invocation: true
 allowed-tools: Bash(seshka --leftovers:*) Bash(seshka --clean:*)

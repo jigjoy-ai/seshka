@@ -31,7 +31,7 @@ enum CodexWindows {
     private static let key = "codexConnections"
     private static let lock = NSLock()
     private static var memory: Memory = {
-        guard let saved = UserDefaults.standard.data(forKey: key),
+        guard let saved = Platform.saved.data(forKey: key),
               let memory = try? JSONDecoder().decode(Memory.self, from: saved) else { return Memory() }
         return memory
     }()
@@ -90,7 +90,7 @@ enum CodexWindows {
         }
         if memory.windows != before.windows || memory.threads != before.threads,
            let saved = try? JSONEncoder().encode(memory) {
-            UserDefaults.standard.set(saved, forKey: key)
+            Platform.saved.set(saved, forKey: key)
         }
         return shown
     }

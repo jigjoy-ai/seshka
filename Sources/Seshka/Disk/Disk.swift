@@ -25,12 +25,11 @@ enum Disk {
         context.folders = (procs.map(\.cwd) + sessions.map(\.process.cwd)).filter { !$0.isEmpty }
         context.sessions = Set(procs.map(\.sessionID) + sessions.compactMap(\.sessionID))
         // A session with no record keeps its ID to itself. Its whole project is left alone instead.
-        let unread = sessions.filter { $0.sessionID == nil }.map { String($0.process.pid) }
+        let unread = sessions.filter { $0.sessionID == nil }.map(\.process.pid)
         if !unread.isEmpty {
-            for line in Shell.run("/usr/sbin/lsof", ["-a", "-d", "cwd", "-p", unread.joined(separator: ","), "-Fn"]).split(separator: "\n")
-            where line.hasPrefix("n") {
-                context.folders.append(String(line.dropFirst()))
-                context.projects.insert(SessionInfo.folderName(ofPath: String(line.dropFirst())))
+            for folder in ProcessTable.folders(of: unread).values {
+                context.folders.append(folder)
+                context.projects.insert(SessionInfo.folderName(ofPath: folder))
             }
         }
         return context
@@ -99,7 +98,7 @@ enum Disk {
         guard let match = reason.firstMatch(of: #/\(pid (\d+)/#), let pid = Int32(match.1) else {
             return "Locked in git"
         }
-        let name = Shell.run("/bin/ps", ["-p", String(pid), "-o", "comm="]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = ProcessTable.ps(["-p", String(pid), "-o", "comm="]).trimmingCharacters(in: .whitespacesAndNewlines)
         return (name as NSString).lastPathComponent == "claude" ? "An agent is working in it" : nil
     }
 
@@ -164,7 +163,7 @@ enum Disk {
 
     /// Where Claude Code keeps each session's scratch files and command output: one folder per project,
     /// and in it one per session.
-    private static let scratchRoot = "/private/tmp/claude-\(getuid())"
+    private static let scratchRoot = Platform.scratchRoot
     private static let sessionFolder = #/^[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}$/#
 
     /// The scratch folders of closed sessions, measured: one item for each project with a lot in them,
@@ -230,23 +229,23 @@ enum Disk {
     }
 
     /// Caches that developer tools fill again by themselves, the next time they need what was in them.
-    /// Every path is under the home folder. What has to be installed again by hand does not belong here:
+    /// Every path is under the home folder: where a Mac keeps it, and where Linux does (~/.cache). What has to be installed again by hand does not belong here:
     /// without the browsers Playwright and Puppeteer download, their tests fail until someone reinstalls them.
     private static let caches = [
         Cache(name: "Gradle caches", paths: [".gradle/caches"], note: "Gradle downloads its dependencies again on the next build."),
-        Cache(name: "pnpm store", paths: ["Library/pnpm/store", "Library/Caches/pnpm", ".local/share/pnpm/store"],
+        Cache(name: "pnpm store", paths: ["Library/pnpm/store", "Library/Caches/pnpm", ".local/share/pnpm/store", ".cache/pnpm"],
               note: "Projects keep working. pnpm downloads packages again on the next install."),
-        Cache(name: "Yarn cache", paths: [".yarn/berry/cache", "Library/Caches/Yarn"], note: "Yarn downloads packages again on the next install."),
+        Cache(name: "Yarn cache", paths: [".yarn/berry/cache", "Library/Caches/Yarn", ".cache/yarn"], note: "Yarn downloads packages again on the next install."),
         Cache(name: "npm cache", paths: [".npm/_cacache"], note: "npm downloads packages again on the next install."),
         Cache(name: "Bun cache", paths: [".bun/install/cache"], note: "Bun downloads packages again on the next install."),
         Cache(name: "Xcode DerivedData", paths: ["Library/Developer/Xcode/DerivedData"], note: "Xcode builds every project from scratch the next time."),
         Cache(name: "CocoaPods cache", paths: ["Library/Caches/CocoaPods"], note: "CocoaPods downloads pods again on the next install."),
-        Cache(name: "Homebrew downloads", paths: ["Library/Caches/Homebrew"], note: "Installed packages stay. Only the downloaded installers go."),
-        Cache(name: "pip cache", paths: ["Library/Caches/pip"], note: "pip downloads packages again on the next install."),
+        Cache(name: "Homebrew downloads", paths: ["Library/Caches/Homebrew", ".cache/Homebrew"], note: "Installed packages stay. Only the downloaded installers go."),
+        Cache(name: "pip cache", paths: ["Library/Caches/pip", ".cache/pip"], note: "pip downloads packages again on the next install."),
         Cache(name: "uv cache", paths: [".cache/uv"], note: "uv downloads packages again on the next install."),
         Cache(name: "Cargo registry", paths: [".cargo/registry"], note: "Cargo downloads crates again on the next build."),
-        Cache(name: "Go build cache", paths: ["Library/Caches/go-build"], note: "Go compiles everything again on the next build."),
-        Cache(name: "Electron downloads", paths: ["Library/Caches/electron"], note: "Electron is downloaded again when a project installs it."),
+        Cache(name: "Go build cache", paths: ["Library/Caches/go-build", ".cache/go-build"], note: "Go compiles everything again on the next build."),
+        Cache(name: "Electron downloads", paths: ["Library/Caches/electron", ".cache/electron"], note: "Electron is downloaded again when a project installs it."),
     ]
 
     /// Smaller than this, a cache is not worth a row.
@@ -270,7 +269,7 @@ enum Disk {
         // Few enough at a time to fit on one command line.
         for start in stride(from: 0, to: paths.count, by: 200) {
             let batch = Array(paths[start..<min(start + 200, paths.count)])
-            for line in Shell.run("/usr/bin/du", ["-sk"] + batch).split(separator: "\n") {
+            for line in Shell.run("/usr/bin/env", ["du", "-sk"] + batch).split(separator: "\n") {
                 guard let tab = line.firstIndex(of: "\t"), let kilobytes = UInt64(line[..<tab].trimmingCharacters(in: .whitespaces)) else { continue }
                 sizes[String(line[line.index(after: tab)...])] = kilobytes * 1024
             }
@@ -314,7 +313,7 @@ enum Disk {
                 return Shell.failure(git, ["-C", repository, "worktree", "remove", path])
             case .uncommitted:
                 do {
-                    try fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+                    try Platform.trash(path)
                 } catch {
                     return error.localizedDescription
                 }

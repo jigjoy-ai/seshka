@@ -6,6 +6,18 @@
 # SESHKA_APP names another copy of the app to use, for trying a build that is not installed.
 NEEDS="0.6.0"
 
+# On Linux seshka is a program of its own, where its installer put it. Never this file, which has its name.
+if [ "$(uname -s)" != "Darwin" ]; then
+    here=$(cd "$(dirname "$0")" && pwd -P)
+    for program in "$SESHKA_BIN" "$HOME/.local/bin/seshka" /usr/local/bin/seshka /usr/bin/seshka; do
+        [ -n "$program" ] && [ -x "$program" ] || continue
+        [ "$(cd "$(dirname "$program")" && pwd -P)" = "$here" ] && continue
+        exec "$program" "$@"
+    done
+    echo "seshka is not installed. One line installs it: https://seshka.dev/docs#linux" >&2
+    exit 1
+fi
+
 run() {
     program="$1/Contents/MacOS/Seshka"
     [ -x "$program" ] || return 1

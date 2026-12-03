@@ -107,9 +107,9 @@ enum CLI {
             return
         }
         // The same list of protected commands the app keeps, read from its settings.
-        let protected = (UserDefaults.standard.stringArray(forKey: "protectedPatterns") ?? ["limactl"]).map { $0.lowercased() }
+        let protected = Protected.words
         let (kept, targets) = procs.reduce(into: ([Proc](), [Proc]())) { result, proc in
-            if protected.contains(where: { !$0.isEmpty && proc.command.lowercased().contains($0) }) { result.0.append(proc) } else { result.1.append(proc) }
+            if Protected.covers(proc, words: protected) { result.0.append(proc) } else { result.1.append(proc) }
         }
         Killer.terminate(targets)
         let gone = targets.filter { !Killer.isRunning($0.pid) }

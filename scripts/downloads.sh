@@ -9,6 +9,7 @@
 #   people      different addresses that fetched it
 #   updates     installed copies that fetched a new version
 #   installs    different addresses whose installed copy checked for an update
+#   linux       times the Linux program was fetched in full, by the installer or by hand
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,11 +35,12 @@ gzip -dc "$DIR"/*.gz | awk -F'\t' '
     $6 != "GET" { next }
     $8 == "/Seshka.dmg" && $9 == 200 && $4 >= 1000000 { downloads[$1]++; if (!seen["d", $1, $5]++) people[$1]++ }
     $8 ~ /^\/Seshka-.*\.zip$/ && $9 == 200 && $4 >= 1000000 { updates[$1]++ }
+    $8 ~ /^\/seshka-linux-.*\.gz$/ && $9 == 200 && $4 >= 1000000 { linux[$1]++ }
     $8 == "/appcast.xml" && ($9 == 200 || $9 == 304) && $11 ~ /Sparkle/ { if (!seen["a", $1, $5]++) installs[$1]++ }
     END {
-        printf "%-12s %9s %7s %8s %9s\n", "day", "downloads", "people", "updates", "installs"
+        printf "%-12s %9s %7s %8s %9s %6s\n", "day", "downloads", "people", "updates", "installs", "linux"
         for (day in days) {
-            printf "%-12s %9d %7d %8d %9d\n", day, downloads[day], people[day], updates[day], installs[day] | "sort"
+            printf "%-12s %9d %7d %8d %9d %6d\n", day, downloads[day], people[day], updates[day], installs[day], linux[day] | "sort"
             total += downloads[day]
         }
         close("sort")

@@ -48,10 +48,10 @@ final class CommandWatch {
 
     /// The session of each agent process being watched.
     private var sessions: [Int32: Agent] = [:]
-    private var sources: [Int32: DispatchSourceProcess] = [:]
+    private var sources: [Int32: ForkWatch] = [:]
 
     private init() {
-        if let saved = UserDefaults.standard.data(forKey: Self.key),
+        if let saved = Platform.saved.data(forKey: Self.key),
            let groups = try? JSONDecoder().decode([Int32: Command].self, from: saved) {
             unchecked = groups
         }
@@ -71,16 +71,15 @@ final class CommandWatch {
         let gone = sources.filter { open[$0.key] == nil }
         for pid in gone.keys { sources[pid] = nil }
         let new = open.keys.filter { sources[$0] == nil }
-        var added: [DispatchSourceProcess] = []
+        var added: [ForkWatch] = []
         for pid in new {
-            let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .fork, queue: queue)
-            source.setEventHandler { [weak self] in self?.note(startedBy: pid) }
+            let source = ForkWatch(pid: pid, queue: queue) { [weak self] in self?.note(startedBy: pid) }
             sources[pid] = source
             added.append(source)
         }
         lock.unlock()
-        gone.values.forEach { $0.cancel() }
-        added.forEach { $0.resume() }
+        gone.values.forEach { $0.stop() }
+        added.forEach { $0.start() }
         // What a newly seen session already has running.
         for pid in new {
             queue.async { self.note(startedBy: pid) }
@@ -89,12 +88,11 @@ final class CommandWatch {
 
     /// Notes the groups this agent process has just started: its children that lead a group.
     private func note(startedBy claude: Int32) {
-        var children = [pid_t](repeating: 0, count: 1024)
-        _ = proc_listchildpids(claude, &children, Int32(MemoryLayout<pid_t>.size * children.count))
+        let children = ProcessTable.children(of: claude)
         lock.lock()
         defer { lock.unlock() }
         guard let session = sessions[claude] else { return }
-        for child in children where child > 0 && getpgid(child) == child && commands[child] == nil {
+        for child in children where getpgid(child) == child && commands[child] == nil {
             commands[child] = Command(session: session.session, claude: claude, agent: session.harness)
         }
     }
@@ -126,6 +124,6 @@ final class CommandWatch {
         }
         let saved = keeps ? try? JSONEncoder().encode(commands) : nil
         lock.unlock()
-        if let saved { UserDefaults.standard.set(saved, forKey: Self.key) }
+        if let saved { Platform.saved.set(saved, forKey: Self.key) }
     }
 }

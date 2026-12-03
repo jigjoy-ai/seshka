@@ -50,7 +50,7 @@ struct Resumable: Codable, Identifiable, Equatable {
 
     /// What to type to bring it back.
     var command: String {
-        "cd \(Resumer.quoted(folder)) && \(agent.resume) \(id)"
+        "cd \(Shell.quoted(folder)) && \(agent.resume) \(id)"
     }
 
     var agent: Harness { harness ?? .claude }
@@ -63,13 +63,13 @@ struct Resumable: Codable, Identifiable, Equatable {
     private static let most = 8
 
     static func load() -> [Resumable] {
-        guard let saved = UserDefaults.standard.data(forKey: key),
+        guard let saved = Platform.saved.data(forKey: key),
               let list = try? JSONDecoder().decode([Resumable].self, from: saved) else { return [] }
         return trimmed(list)
     }
 
     static func save(_ list: [Resumable]) {
-        UserDefaults.standard.set(try? JSONEncoder().encode(trimmed(list)), forKey: key)
+        Platform.saved.set(try? JSONEncoder().encode(trimmed(list)), forKey: key)
     }
 
     /// The newest first, one entry per session.
@@ -84,7 +84,7 @@ struct Resumable: Codable, Identifiable, Equatable {
 extension Scanner {
     /// One variable of a process's environment, when macOS lets it be read.
     static func environment(_ name: String, of pid: Int32) -> String? {
-        let line = Shell.run("/bin/ps", ["eww", "-p", String(pid), "-o", "command="])
+        let line = ProcessTable.ps(["eww", "-p", String(pid), "-o", "command="])
         guard let found = line.range(of: " \(name)=") else { return nil }
         let value = line[found.upperBound...].prefix { $0 != " " && $0 != "\n" }
         return value.isEmpty ? nil : String(value)

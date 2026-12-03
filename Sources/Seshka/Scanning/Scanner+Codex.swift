@@ -8,7 +8,7 @@ extension Scanner {
         // Every process of the user's, to see what is above each Codex process.
         var parent: [Int32: Int32] = [:]
         var paths: [Int32: String] = [:]
-        for line in Shell.run("/bin/ps", ["-U", uid, "-o", "pid=,ppid=,etime=,tty=,comm="]).split(separator: "\n") {
+        for line in ProcessTable.ps(["-U", uid, "-o", "pid=,ppid=,etime=,tty=,comm="]).split(separator: "\n") {
             guard let f = fields(line, 5), let pid = Int32(f[0]), let ppid = Int32(f[1]) else { continue }
             parent[pid] = ppid
             paths[pid] = f[4]
@@ -20,7 +20,7 @@ extension Scanner {
 
         let list = codex.map { String($0.pid) }.joined(separator: ",")
         var commands: [Int32: String] = [:]
-        for line in Shell.run("/bin/ps", ["ww", "-p", list, "-o", "pid=,command="]).split(separator: "\n") {
+        for line in ProcessTable.ps(["ww", "-p", list, "-o", "pid=,command="]).split(separator: "\n") {
             guard let f = fields(line, 2), let pid = Int32(f[0]) else { continue }
             commands[pid] = f[1]
         }
