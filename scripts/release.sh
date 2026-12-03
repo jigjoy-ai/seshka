@@ -54,7 +54,9 @@ echo "==> Releasing seshka $VERSION"
 
 # The certificate goes into a throwaway keychain that is deleted when the script ends.
 security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-security set-keychain-settings -lut 3600 "$KEYCHAIN"
+# It locks itself after an hour, but not when the Mac sleeps or its screen locks: notarizing takes
+# minutes, and a locked keychain makes codesign ask for a password nobody knows.
+security set-keychain-settings -ut 3600 "$KEYCHAIN"
 security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
 security import "$KEYS/developer-id.p12" -k "$KEYCHAIN" -P "$(cat "$KEYS/p12-password")" -T /usr/bin/codesign >/dev/null
 security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
@@ -101,6 +103,7 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 
 echo "==> Building and notarizing the disk image"
 scripts/make-dmg.sh "$APP" "$DMG"
+security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
 codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" --timestamp "$DMG"
 notarize "$DMG"
 xcrun stapler staple "$DMG"
