@@ -129,7 +129,7 @@ struct SessionsPicture: View {
                     Text(detail).font(.system(size: 10.5)).foregroundStyle(Palette.muted)
                 }
                 Spacer()
-                if idle { Pill(text: "Kill") }
+                if idle { Pill(text: "End") }
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 8)

@@ -143,7 +143,7 @@ struct WelcomeView: View {
             }
         default:
             Slide(title: "You are set",
-                  text: "seshka looks again every \(store.interval) seconds, and reads only what is already on your Mac. Nothing leaves it.") {
+                  text: "seshka looks again every \(Store.interval) seconds, and reads only what is already on your Mac. Nothing leaves it.") {
                 VStack(spacing: 14) {
                     Matryoshka(openness: 0)
                         .frame(width: 120, height: 120)

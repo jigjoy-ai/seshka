@@ -54,12 +54,8 @@ final class Store: ObservableObject {
         let date: Date
     }
 
-    @Published var interval: Int {
-        didSet {
-            UserDefaults.standard.set(interval, forKey: Keys.interval)
-            startTimer()
-        }
-    }
+    /// Seconds from one look at the processes to the next.
+    static let interval = 30
 
     /// What could be removed from disk. Read when the Disk tab asks, not on every scan: measuring
     /// folders takes a while.
@@ -142,7 +138,6 @@ final class Store: ObservableObject {
 
     private enum Keys {
         static let protected = "protectedPatterns"
-        static let interval = "refreshInterval"
         static let idleLimit = "idleLimitMinutes"
         static let endsIdle = "endsIdleSessions"
         static let disk = "diskItems"
@@ -156,8 +151,6 @@ final class Store: ObservableObject {
         let defaults = UserDefaults.standard
         CommandWatch.shared.keeps = true
         protectedPatterns = defaults.stringArray(forKey: Keys.protected) ?? ["limactl"]
-        let saved = defaults.integer(forKey: Keys.interval)
-        interval = saved > 0 ? saved : 30
         let limit = defaults.integer(forKey: Keys.idleLimit)
         idleLimitMinutes = limit > 0 ? max(limit, Store.minimumIdleLimit) : 120
         endsIdleSessions = defaults.bool(forKey: Keys.endsIdle)
@@ -214,7 +207,7 @@ final class Store: ObservableObject {
 
     private func startTimer() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(interval), repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: TimeInterval(Self.interval), repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
     }

@@ -120,7 +120,7 @@ struct SessionsView: View {
                 Spacer()
                 Button("Cancel") { confirming = false }
                     .buttonStyle(PillButtonStyle(tint: .secondary))
-                Button("Kill idle") {
+                Button("End idle") {
                     confirming = false
                     store.killIdleSessions()
                 }
@@ -131,7 +131,7 @@ struct SessionsView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if !idle.isEmpty {
-                    Button("Kill idle") { confirming = true }
+                    Button("End idle") { confirming = true }
                         .buttonStyle(PillButtonStyle(tint: .red))
                         .help("End every session that has been waiting longer than \(formatLimit(store.idleLimitMinutes)). They can be resumed later.")
                 }
@@ -185,7 +185,7 @@ struct RunningSessionCard: View {
                     }
                     .buttonStyle(PillButtonStyle(tint: .red, filled: true))
                 } else {
-                    Button("Kill") {
+                    Button("End") {
                         // A session that is working, or whose state is unknown, takes a second click. So
                         // does one that cannot be brought back.
                         if session.status == .idle && session.resumes {
