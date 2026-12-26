@@ -2,9 +2,11 @@ import Foundation
 
 /// How much of the Claude plan is used, as Claude Code last saw it.
 ///
-/// Claude Code keeps the numbers of its /usage screen in ~/.claude.json. seshka reads that copy and
-/// nothing else: it never asks Anthropic, and never touches the sign-in. The file is not a documented
-/// interface, so anything missing or changed means no numbers, not wrong ones.
+/// It comes from two places, and the newer one counts. seshka's plugin writes the numbers down with
+/// every answer Claude gives (LiveLimits). Without the plugin there is the copy Claude Code keeps of its
+/// /usage screen in ~/.claude.json, which can be old. seshka never asks Anthropic, and never touches
+/// the sign-in. That file is not a documented interface, so anything missing or changed means no
+/// numbers, not wrong ones.
 struct Usage: Equatable, Sendable {
     struct Window: Equatable, Sendable, Identifiable {
         /// "5h" or "Week".
@@ -27,6 +29,10 @@ struct Usage: Equatable, Sendable {
     func isOld(now: Date = Date()) -> Bool { now.timeIntervalSince(read) > Self.freshFor }
 
     static func current() -> Usage? {
+        [LiveLimits.read(), saved()].compactMap { $0 }.max { $0.read < $1.read }
+    }
+
+    private static func saved() -> Usage? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         guard let data = FileManager.default.contents(atPath: "\(home)/.claude.json") else { return nil }
         return parse(data)
@@ -40,15 +46,24 @@ struct Usage: Equatable, Sendable {
         // Left from another account the user has since signed out of.
         if let owner = saved["accountUuid"] as? String,
            let account = (file["oauthAccount"] as? [String: Any])?["accountUuid"] as? String, owner != account { return nil }
+        return make(read: fetched, now: now) { key in
+            guard let limit = limits[key] as? [String: Any] else { return nil }
+            return (limit["utilization"], limit["resets_at"])
+        }
+    }
+
+    /// Both sources name the windows the same way and differ in how they write them.
+    static func make(read: Double, now: Date, _ limit: (String) -> (used: Any?, resets: Any?)?) -> Usage? {
         let windows = [("five_hour", "5h", "Current session"), ("seven_day", "Week", "Current week")].compactMap { key, name, title -> Window? in
-            guard let limit = limits[key] as? [String: Any], let used = (limit["utilization"] as? NSNumber)?.doubleValue,
+            guard let found = limit(key), let used = (found.used as? NSNumber)?.doubleValue,
                   used.isFinite, used >= 0, used < 10_000 else { return nil }
-            let resets = (limit["resets_at"] as? String).flatMap(date)
+            let resets = (found.resets as? String).flatMap(date)
             // It has started over since, and what is used now is not known.
             if let resets, resets <= now { return nil }
-            return Window(name: name, title: title, percent: Int(used.rounded()), resets: resets)
+            // Up, as /usage does it: 3.1 is shown as 4.
+            return Window(name: name, title: title, percent: Int(used.rounded(.up)), resets: resets)
         }
-        return windows.isEmpty ? nil : Usage(windows: windows, read: Date(timeIntervalSince1970: fetched / 1000))
+        return windows.isEmpty ? nil : Usage(windows: windows, read: Date(timeIntervalSince1970: read / 1000))
     }
 
     /// "2026-12-31T08:00:00+00:00", with or without fractions of a second.

@@ -58,8 +58,9 @@ final class Store: ObservableObject {
     static let interval = 30
 
     /// How much of the Claude plan is used, when Claude Code has it saved.
-    @Published private(set) var usage: Usage?
-    private var usagePretended = false
+    @Published var usage: Usage?
+    var usagePretended = false
+    var limitsWatch: DispatchSourceFileSystemObject?
 
     /// What could be removed from disk. Read when the Disk tab asks, not on every scan: measuring
     /// folders takes a while.
@@ -179,6 +180,7 @@ final class Store: ObservableObject {
         startTimer()
         refresh()
         watchEnded()
+        watchLimits()
     }
 
     var orphanCount: Int { orphans.reduce(0) { $0 + $1.procs.count } }
@@ -240,7 +242,10 @@ final class Store: ObservableObject {
                     self.live = live
                     self.sessions = sessions
                 }
-                if !self.usagePretended { self.usage = usage }
+                if !self.usagePretended {
+                    self.usage = usage
+                    self.readLimits()
+                }
                 self.lastScan = Date()
                 self.scanning = false
                 self.updateAwake()
@@ -370,12 +375,6 @@ final class Store: ObservableObject {
     /// Shows a made-up history, for drawing the views that use it. Nothing is written.
     func pretend(history: History) {
         self.history = history
-    }
-
-    /// Shows made-up limits, for drawing.
-    func pretend(usage: Usage?) {
-        usagePretended = true
-        self.usage = usage
     }
 
     /// Shows made-up ended sessions, for drawing. Nothing is saved.

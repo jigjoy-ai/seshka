@@ -5,6 +5,8 @@ import SwiftUI
 struct PluginSettings: View {
     @EnvironmentObject private var store: Store
     @State private var copied = false
+    /// Read when Settings opens.
+    @State private var pluginIsOld = InstalledPlugin.isOld
 
     /// Typed in a terminal. Inside a session the same is `/plugin install seshka --marketplace jigjoy-ai/seshka`.
     static let install = "claude plugin marketplace add jigjoy-ai/seshka && claude plugin install seshka@seshka"
@@ -32,24 +34,31 @@ struct PluginSettings: View {
         }
         // Without the plugin Claude Code never says that a session ended, and the switch does nothing.
         if store.cleansEndedSessions, store.pluginHeard == nil {
-            HStack(alignment: .center) {
-                Text("Needs the seshka plugin for Claude Code, not heard from yet.")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Button(copied ? "Copied" : "Copy install command") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Self.install, forType: .string)
-                    copied = true
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(3))
-                        copied = false
-                    }
+            command("Needs the seshka plugin for Claude Code, not heard from yet.", button: "Copy install command", Self.install)
+        } else if pluginIsOld {
+            command("The seshka plugin is old. The new one keeps your plan's limits current. Then run /reload-plugins in open sessions.",
+                    button: "Copy update command", InstalledPlugin.update)
+        }
+    }
+
+    private func command(_ text: String, button: String, _ line: String) -> some View {
+        HStack(alignment: .center) {
+            Text(text)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(copied ? "Copied" : button) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(line, forType: .string)
+                copied = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(3))
+                    copied = false
                 }
-                .buttonStyle(PillButtonStyle(tint: .secondary))
-                .help(Self.install)
             }
+            .buttonStyle(PillButtonStyle(tint: .secondary))
+            .help(line)
         }
     }
 

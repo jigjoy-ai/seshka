@@ -1,7 +1,7 @@
 {
 	"name": "seshka",
-	"description": "Ties Claude Code to seshka (a macOS menu bar app, a command on Linux), which kills what sessions left running: a session's leftovers are cleaned up when it ends, Claude is told what earlier sessions left in the folder, and /seshka:status and /seshka:clean show and kill them.",
-	"version": "0.8.0",
+	"description": "Ties Claude Code to seshka (a macOS menu bar app, a command on Linux), which kills what sessions left running: a session's leftovers are cleaned up when it ends, Claude is told what earlier sessions left in the folder, the app's plan limits stay current while Claude works, and /seshka:status and /seshka:clean show and kill them.",
+	"version": "0.8.5",
 	"homepage": "https://seshka.dev",
 	"repository": "https://github.com/jigjoy-ai/seshka",
 	"license": "MIT",

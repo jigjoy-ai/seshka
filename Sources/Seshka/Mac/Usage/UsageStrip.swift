@@ -24,7 +24,7 @@ struct UsageStrip: View {
             if old {
                 Text("\(humanAge(Int(Date().timeIntervalSince(usage.read)))) ago")
                     .foregroundStyle(.secondary)
-                    .help("Claude Code has not asked for its limits since. Open /usage in it to get new numbers.")
+                    .help("No news from Claude Code since. Open /usage in it to get new numbers, or install seshka's plugin to have them with every answer.")
             }
         }
         .font(.system(size: 10.5))
