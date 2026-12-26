@@ -7,7 +7,7 @@ struct ContentView: View {
     @State var tab: Tab = .orphans
     @State private var spin = 0.0
 
-    enum Tab: Hashable { case orphans, sessions, disk, log, settings, about }
+    enum Tab: Hashable { case orphans, sessions, disk, log, settings }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,8 +33,6 @@ struct ContentView: View {
                     LogView()
                 case .settings:
                     SettingsView()
-                case .about:
-                    AboutView()
                 }
             }
             .frame(maxHeight: .infinity)
@@ -127,7 +125,6 @@ struct ContentView: View {
             TabButton(title: "Disk", icon: "internaldrive", count: nil, selected: tab == .disk) { tab = .disk }
             TabButton(title: "History", icon: "clock.arrow.circlepath", count: nil, selected: tab == .log, iconOnly: true) { tab = .log }
             TabButton(title: "Settings", icon: "gearshape", count: nil, selected: tab == .settings, iconOnly: true) { tab = .settings }
-            TabButton(title: "About", icon: "info.circle", count: nil, selected: tab == .about, iconOnly: true) { tab = .about }
         }
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06)))

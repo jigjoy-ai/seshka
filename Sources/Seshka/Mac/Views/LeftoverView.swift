@@ -150,7 +150,6 @@ struct SessionCard: View {
     private var subtitle: String {
         var parts: [String] = []
         if group.title != nil { parts.append(group.project) }
-        parts.append(group.shortID)
         parts.append("\(group.procs.count) process\(group.procs.count == 1 ? "" : "es")")
         parts.append(formatBytes(group.memory))
         return parts.joined(separator: "  ·  ")

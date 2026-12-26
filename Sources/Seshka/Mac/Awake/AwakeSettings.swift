@@ -19,20 +19,22 @@ struct AwakeSettings: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }
-        HStack {
-            Text("Stop when the battery is below").font(.system(size: 12))
-            Spacer()
-            Picker("", selection: $store.awakeBatteryFloor) {
-                ForEach([10, 20, 30, 50], id: \.self) { Text("\($0)%").tag($0) }
+        if store.staysAwake {
+            HStack {
+                Text("Stop when the battery is below").font(.system(size: 12))
+                Spacer()
+                Picker("", selection: $store.awakeBatteryFloor) {
+                    ForEach([10, 20, 30, 50], id: \.self) { Text("\($0)%").tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 90)
             }
-            .labelsHidden()
-            .frame(width: 90)
         }
         if let failure = store.awakeFailure {
             Text(failure).font(.system(size: 10.5)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
         }
         if !Lid.isAllowed {
-            note("Turning it on asks for your password once. seshka adds a rule to sudo that lets it switch this Mac's sleep off and on, and nothing else.")
+            note("Asks for your password once, to add a sudo rule that only switches this Mac's sleep off and on.")
         } else if !store.staysAwake {
             HStack(alignment: .firstTextBaseline) {
                 note("seshka may switch this Mac's sleep off and on without a password.")
@@ -54,7 +56,7 @@ struct AwakeSettings: View {
     static func caption(_ awake: Awake) -> String {
         switch awake {
         case .off:
-            return "Off. A closed lid puts the Mac to sleep, whatever Claude is doing."
+            return "While a session is working."
         case .waiting:
             return "On. Nothing is working, so the Mac sleeps as usual."
         case .holding(let working) where working > 0:

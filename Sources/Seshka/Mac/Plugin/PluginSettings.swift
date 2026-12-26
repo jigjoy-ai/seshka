@@ -12,7 +12,7 @@ struct PluginSettings: View {
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Kill what it left running").font(.system(size: 12, weight: .medium))
+                Text("Kill leftovers when a session ends").font(.system(size: 12, weight: .medium))
                 Text(caption)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
@@ -30,38 +30,31 @@ struct PluginSettings: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        Divider().opacity(0.4)
-        HStack(alignment: .center) {
-            Text(plugin)
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Button(copied ? "Copied" : "Copy install command") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(Self.install, forType: .string)
-                copied = true
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(3))
-                    copied = false
+        // Without the plugin Claude Code never says that a session ended, and the switch does nothing.
+        if store.cleansEndedSessions, store.pluginHeard == nil {
+            HStack(alignment: .center) {
+                Text("Needs the seshka plugin for Claude Code, not heard from yet.")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(copied ? "Copied" : "Copy install command") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.install, forType: .string)
+                    copied = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(3))
+                        copied = false
+                    }
                 }
+                .buttonStyle(PillButtonStyle(tint: .secondary))
+                .help(Self.install)
             }
-            .buttonStyle(PillButtonStyle(tint: .secondary))
-            .help(Self.install)
         }
     }
 
     private var caption: String {
-        store.cleansEndedSessions
-            ? "When a Claude Code session ends, however it ends, its leftover processes are killed. Protected ones are skipped."
-            : "Off. Leftover processes wait for you on the Leftover tab."
-    }
-
-    /// Without the plugin Claude Code never says that a session ended, and the switch does nothing.
-    private var plugin: String {
-        guard let heard = store.pluginHeard else {
-            return "Needs the seshka plugin for Claude Code. It has not been heard from yet."
-        }
-        return "The Claude Code plugin last reported a session \(humanAge(max(0, Int(Date().timeIntervalSince(heard))))) ago."
+        guard let heard = store.pluginHeard, store.cleansEndedSessions else { return "Claude Code only. Protected ones are skipped." }
+        return "The plugin last reported a session \(humanAge(max(0, Int(Date().timeIntervalSince(heard))))) ago."
     }
 }

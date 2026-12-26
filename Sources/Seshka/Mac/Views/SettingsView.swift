@@ -3,48 +3,22 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @State private var newPattern = ""
-    @State private var loginError: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                section("REFRESH") {
-                    HStack {
-                        Text("Check for processes every").font(.system(size: 12))
-                        Spacer()
-                        Picker("", selection: $store.interval) {
-                            Text("10 s").tag(10)
-                            Text("30 s").tag(30)
-                            Text("1 min").tag(60)
-                            Text("5 min").tag(300)
-                        }
-                        .labelsHidden()
-                        .frame(width: 90)
+                section("AUTOMATIC") {
+                    PluginSettings()
+                    if Lid.exists {
+                        Divider().opacity(0.4)
+                        AwakeSettings()
                     }
                 }
 
-                section("STARTUP") {
-                    Toggle(isOn: Binding(
-                        get: { store.launchesAtLogin },
-                        set: { loginError = store.setLaunchAtLogin($0) }
-                    )) {
-                        Text("Launch at login").font(.system(size: 12))
-                    }
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    if let loginError {
-                        Text(loginError).font(.system(size: 10.5)).foregroundStyle(.red)
-                    }
-                }
-
-                if Lid.exists {
-                    section("LID CLOSED") { AwakeSettings() }
-                }
-
-                section("WHEN A SESSION ENDS") { PluginSettings() }
+                section("GENERAL") { GeneralSettings() }
 
                 section("PROTECTED") {
-                    Text("A process whose command contains one of these is skipped by Kill all and Kill session.")
+                    Text("Never killed in bulk: commands that contain")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -73,6 +47,8 @@ struct SettingsView: View {
                             .disabled(newPattern.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
+
+                AboutFooter()
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 12)

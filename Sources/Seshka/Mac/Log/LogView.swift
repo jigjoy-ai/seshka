@@ -24,6 +24,7 @@ struct LogView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 10) {
+                        WeekRow()
                         top(entries)
                         ForEach(entries) { cleanup in
                             CleanupCard(cleanup: cleanup)
@@ -51,7 +52,7 @@ struct LogView: View {
                 .buttonStyle(PillButtonStyle(tint: .red, filled: true))
             } else {
                 let automatic = entries.filter(\.reason.automatic).count
-                Text("What was killed in the last \(CleanupLog.daysKept) days, and why  ·  \(automatic) of \(entries.count) automatic")
+                Text("Last \(CleanupLog.daysKept) days  ·  \(automatic) of \(entries.count) automatic")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

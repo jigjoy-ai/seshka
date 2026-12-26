@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 enum Snapshot {
     static var folder: String?
+    /// SESHKA_SNAPSHOT=sessions,settings draws only these, and leaves the menu closed and the disk unmeasured.
+    private static let only = ProcessInfo.processInfo.environment["SESHKA_SNAPSHOT"]?.split(separator: ",").map(String.init)
 
     static func run(store: Store, updater: Updater) {
         guard let folder else { return }
@@ -12,22 +14,24 @@ enum Snapshot {
         Task { @MainActor in
             // The first scan.
             try? await Task.sleep(for: .seconds(4))
-            // The tour points at the menu bar item and opens it at the end. Both depend on finding it.
-            let item = Welcome.menuBarButton
-            print("menu bar item: \(item?.window.map { "found at \(Int($0.frame.midX)), \(Int($0.frame.midY))" } ?? "NOT FOUND")")
-            item?.performClick(nil)
-            try? await Task.sleep(for: .seconds(1))
-            let menu = NSApp.windows.first { $0.isVisible && $0.frame.width == 480 }
-            print("menu opens on a click: \(menu == nil ? "NO" : "yes")")
-            item?.performClick(nil)
-            fflush(stdout)
-            let tabs: [(String, ContentView.Tab)] = [("leftover", .orphans), ("sessions", .sessions), ("settings", .settings), ("about", .about)]
+            if only == nil {
+                // The tour points at the menu bar item and opens it at the end. Both depend on finding it.
+                let item = Welcome.menuBarButton
+                print("menu bar item: \(item?.window.map { "found at \(Int($0.frame.midX)), \(Int($0.frame.midY))" } ?? "NOT FOUND")")
+                item?.performClick(nil)
+                try? await Task.sleep(for: .seconds(1))
+                let menu = NSApp.windows.first { $0.isVisible && $0.frame.width == 480 }
+                print("menu opens on a click: \(menu == nil ? "NO" : "yes")")
+                item?.performClick(nil)
+                fflush(stdout)
+            }
+            let tabs: [(String, ContentView.Tab)] = [("leftover", .orphans), ("sessions", .sessions), ("settings", .settings)]
             for (name, tab) in tabs {
                 await save(ContentView(tab: tab).environmentObject(store).environmentObject(updater),
                            size: CGSize(width: 480, height: 600), to: "\(folder)/\(name).png")
             }
-            await save(ContentView(tab: .about).environmentObject(store).environmentObject(updater),
-                       size: CGSize(width: 480, height: 600), to: "\(folder)/about-light.png", light: true)
+            await save(ContentView(tab: .settings).environmentObject(store).environmentObject(updater),
+                       size: CGSize(width: 480, height: 600), to: "\(folder)/settings-light.png", light: true)
             // Two sessions seshka ended, with their way back.
             store.pretend(ended: [
                 Resumable(id: "3fa81c20-0000-4000-8000-000000000001", title: "Upgrade to React 19", project: "Projects-marketing-site",
@@ -66,8 +70,6 @@ enum Snapshot {
             // What was cleaned up lately, and the picture made of it, with made-up numbers.
             let real = store.history
             store.pretend(history: .sample)
-            await save(ContentView(tab: .about).environmentObject(store).environmentObject(updater),
-                       size: CGSize(width: 480, height: 600), to: "\(folder)/about-week.png")
             await save(CleanView(title: "No leftover processes", detail: "Nothing started by a closed Claude Code session is still running.")
                 .padding(30).environmentObject(store), size: CGSize(width: 480, height: 400), to: "\(folder)/clean-week.png")
             await save(ShareView(tally: store.history.week(), period: store.history.period()), size: ShareView.size, to: "\(folder)/share.png")
@@ -84,6 +86,7 @@ enum Snapshot {
             await save(ContentView(tab: .orphans).environmentObject(store).environmentObject(updater),
                        size: CGSize(width: 480, height: 600), to: "\(folder)/awake-light.png", light: true)
             store.pretend(awake: .off)
+            if only != nil { exit(0) }
             // The Disk tab last, twice: a few seconds in, and once everything is measured, which can take minutes.
             let started = Date()
             store.refreshDisk()
@@ -100,6 +103,7 @@ enum Snapshot {
     }
 
     private static func save<Content: View>(_ content: Content, size: CGSize, to file: String, light: Bool = false) async {
+        if let only, !only.contains(((file as NSString).lastPathComponent as NSString).deletingPathExtension) { return }
         // Far off the screen, so nothing flashes in front of whoever is working.
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
                               styleMask: [.borderless], backing: .buffered, defer: false)

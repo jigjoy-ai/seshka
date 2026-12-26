@@ -4,10 +4,11 @@ import SwiftUI
 struct SessionsView: View {
     @EnvironmentObject private var store: Store
     @State private var confirming = false
-    @State private var customizing = false
 
-    /// The waiting times offered as chips, in minutes. Anything else is set under Custom.
-    private static let presets = [30, 60, 120, 240, 480]
+    /// The waiting times offered, in minutes.
+    private static let presets = [30, 60, 120, 240, 480, 1440]
+    /// Those, and the one that is set when an earlier version let it be something else.
+    private var limits: [Int] { Set(Self.presets + [store.idleLimitMinutes]).sorted() }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,55 +81,27 @@ struct SessionsView: View {
         return details
     }
 
-    /// How long a session may wait, and whether seshka ends the ones that wait longer on its own.
+    /// Whether seshka ends the sessions that wait too long on its own, and how long that is.
     private var idleCard: some View {
-        let isCustom = customizing || !Self.presets.contains(store.idleLimitMinutes)
-        return VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("End idle sessions automatically")
-                        .font(.system(size: 12, weight: .medium))
-                    Text(store.endsIdleSessions
-                         ? "Sessions waiting longer than \(formatLimit(store.idleLimitMinutes)) are ended on their own."
-                         : "Off. Sessions are only ended when you click.")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("End sessions idle for over").font(.system(size: 12, weight: .medium))
+                Picker("", selection: $store.idleLimitMinutes) {
+                    ForEach(limits, id: \.self) { Text(formatLimit($0)).tag($0) }
                 }
+                .labelsHidden()
+                .fixedSize()
                 Spacer()
                 Toggle("", isOn: $store.endsIdleSessions)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.small)
+                    .help(store.endsIdleSessions ? "On: they are ended automatically" : "Off: they are only ended when you click")
             }
-
-            HStack(spacing: 5) {
-                ForEach(Self.presets, id: \.self) { minutes in
-                    Chip(title: chipTitle(minutes), selected: !isCustom && store.idleLimitMinutes == minutes) {
-                        customizing = false
-                        store.idleLimitMinutes = minutes
-                    }
-                }
-                Chip(title: "Custom", selected: isCustom) { customizing = true }
-            }
-
-            if isCustom {
-                HStack {
-                    Text("Idle after").font(.system(size: 11.5))
-                    Spacer()
-                    Text(formatLimit(store.idleLimitMinutes))
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                    // Steps of 15 minutes, from half an hour up to a week.
-                    Stepper("", value: $store.idleLimitMinutes, in: Store.minimumIdleLimit...10080, step: 15)
-                        .labelsHidden()
-                        .controlSize(.small)
-                }
-            }
-
             if let last = store.lastAutoEnd {
-                Text("Ended \(last.count) idle session\(last.count == 1 ? "" : "s") at \(last.date.formatted(date: .omitted, time: .shortened)). Each is listed below with a button that brings it back.")
+                Text("Ended \(last.count) at \(last.date.formatted(date: .omitted, time: .shortened)). Resume below.")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(11)
@@ -136,10 +109,6 @@ struct SessionsView: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
-    }
-
-    private func chipTitle(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h"
     }
 
     private var summary: some View {
@@ -157,7 +126,7 @@ struct SessionsView: View {
                 }
                 .buttonStyle(PillButtonStyle(tint: .red, filled: true))
             } else {
-                Text("\(store.sessions.count) open  ·  \(idle.count) idle over \(formatLimit(store.idleLimitMinutes))")
+                Text("\(store.sessions.count) open  ·  \(idle.count) idle")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -173,30 +142,12 @@ struct SessionsView: View {
     }
 }
 
-/// One choice in a row of choices.
-struct Chip: View {
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 11.5, weight: .medium))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(selected ? Color.accentColor.opacity(0.85) : Color.primary.opacity(0.08)))
-                .foregroundStyle(selected ? Color.white : Color.primary)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct RunningSessionCard: View {
     @EnvironmentObject private var store: Store
     let session: RunningSession
     @State private var confirming = false
+    /// What it has in the background is listed on a click: mostly it is the session's own helpers.
+    @State private var expanded = false
 
     private var overLimit: Bool { (session.idleSeconds() ?? -1) >= store.idleLimitMinutes * 60 }
 
@@ -211,10 +162,16 @@ struct RunningSessionCard: View {
                     Text(session.name)
                         .font(.system(size: 12.5, weight: .semibold))
                         .lineLimit(1)
-                    Text(subtitle)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(subtitle).lineLimit(1)
+                        if !session.procs.isEmpty {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8, weight: .bold))
+                                .rotationEffect(.degrees(expanded ? 90 : 0))
+                        }
+                    }
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 if killing {
@@ -247,8 +204,10 @@ struct RunningSessionCard: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .opacity(killing ? 0.5 : 1)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() } }
 
-            if !session.procs.isEmpty {
+            if expanded, !session.procs.isEmpty {
                 Divider().opacity(0.4)
                 ProcRows(procs: session.procs)
             }
@@ -280,7 +239,6 @@ struct RunningSessionCard: View {
         if session.name != session.project { parts.append(session.project) }
         if let origin = session.origin { parts.append(origin) }
         parts.append(statusText)
-        parts.append("open \(humanAge(session.process.age))")
         parts.append(formatBytes(session.memory))
         if !session.procs.isEmpty {
             parts.append("\(session.procs.count) in background")

@@ -26,7 +26,7 @@ run() {
     has=$(/usr/bin/defaults read "$(dirname "$(dirname "$program")")/Info" CFBundleShortVersionString 2>/dev/null)
     oldest=$(printf '%s\n%s\n' "$NEEDS" "$has" | /usr/bin/sort -t. -k1,1n -k2,2n -k3,3n | head -1)
     if [ "$oldest" != "$NEEDS" ]; then
-        echo "This needs seshka $NEEDS or newer, and seshka ${has:-of an unknown version} is installed. Update it from its About tab." >&2
+        echo "This needs seshka $NEEDS or newer, and seshka ${has:-of an unknown version} is installed. Update it from its menu." >&2
         exit 1
     fi
     exec "$program" "$@"
