@@ -1,35 +1,47 @@
 import SwiftUI
 
-/// The plan's limits as one thin line, above the tabs.
+/// The plan's limits as one thin line, above the tabs. A number that is old is gray and says how old.
 struct UsageStrip: View {
     let usage: Usage
 
     var body: some View {
-        let old = usage.isOld()
-        HStack(spacing: 18) {
+        let ages = usage.windows.map { $0.isOld() ? age($0) : nil }
+        // Usually all from the same moment. Then the age is said once, at the end.
+        let shared = Set(ages).count == 1 ? ages.first ?? nil : nil
+        HStack(spacing: usage.windows.count > 2 ? 14 : 18) {
             ForEach(usage.windows) { window in
+                let old = window.isOld()
                 HStack(spacing: 7) {
-                    Text(window.name).foregroundStyle(.secondary)
+                    Text(window.name).foregroundStyle(.secondary).fixedSize()
                     bar(window, old: old)
                     Text("\(window.percent)%")
                         .fontWeight(.medium)
                         .monospacedDigit()
                         .foregroundStyle(old ? .secondary : .primary)
+                        .fixedSize()
+                    if old, shared == nil {
+                        Text(age(window)).foregroundStyle(.secondary).fixedSize()
+                    }
                 }
                 .contentShape(Rectangle())
                 .help(explanation(window))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(explanation(window))
             }
-            if old {
-                Text("\(humanAge(Int(Date().timeIntervalSince(usage.read)))) ago")
+            if let shared {
+                Text(shared)
                     .foregroundStyle(.secondary)
+                    .fixedSize()
                     .help("No news from Claude Code since. Open /usage in it to get new numbers, or install seshka's plugin to have them with every answer.")
             }
         }
         .font(.system(size: 10.5))
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
+    }
+
+    private func age(_ window: Usage.Window) -> String {
+        "\(humanAge(max(0, Int(Date().timeIntervalSince(window.read))))) ago"
     }
 
     private func bar(_ window: Usage.Window, old: Bool) -> some View {
@@ -55,6 +67,9 @@ struct UsageStrip: View {
             let today = Calendar.current.isDateInToday(resets)
             text += " Resets \(resets.formatted(today ? .dateTime.hour().minute() : .dateTime.weekday().hour().minute()))."
         }
-        return text + " As of \(usage.read.formatted(.dateTime.hour().minute()))."
+        text += " As of \(window.read.formatted(.dateTime.hour().minute()))."
+        // The plugin is not told about these, so they move only with /usage.
+        if usage.models.contains(window) { text += " Open /usage in Claude Code to get a new number." }
+        return text
     }
 }

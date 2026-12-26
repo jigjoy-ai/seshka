@@ -50,8 +50,9 @@ On Linux it is one line: see [Linux](#linux).
 
 - Shows how much of your Claude plan's 5-hour and weekly limits is used, in one line above the tabs, on the Mac. With
   the [plugin](#the-claude-code-plugin) they move with every answer Claude gives; without it they are the ones Claude
-  Code last saved on this Mac. When they are over an hour old the line turns gray and says how old; when there are none,
-  there is no line.
+  Code last saved on this Mac. A weekly limit of a single model, where your plan has one, gets a bar too; that one always
+  comes from what Claude Code saved. A number over an hour old turns gray and says how old; when there are none, there is
+  no line.
 
 **Disk**
 

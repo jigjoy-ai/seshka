@@ -16,10 +16,11 @@ enum LiveLimits {
         guard let written = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let at = (written["at"] as? NSNumber)?.doubleValue,
               let limits = written["limits"] as? [[String: Any]] else { return nil }
-        return Usage.make(read: at, now: now) { key in
+        let plan = Usage.plan(read: at, now: now) { key in
             guard let limit = limits.first(where: { $0["kind"] as? String == key }) else { return nil }
             return (limit["percentUsed"], limit["resetsAt"])
         }
+        return plan.isEmpty ? nil : Usage(plan: plan)
     }
 
     /// Calls back on the main queue whenever the file is written, removed or replaced.

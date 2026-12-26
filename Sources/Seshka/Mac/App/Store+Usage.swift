@@ -22,8 +22,9 @@ extension Store {
 
     func readLimits() {
         // Half written reads as nothing: the other half brings another event.
-        guard !usagePretended, let live = LiveLimits.read(), live.read >= usage?.read ?? .distantPast else { return }
-        withAnimation(.easeOut(duration: 0.4)) { usage = live }
+        guard !usagePretended, let live = LiveLimits.read() else { return }
+        let merged = Usage.merge(live: live, saved: usage)
+        if merged != usage { withAnimation(.easeOut(duration: 0.4)) { usage = merged } }
     }
 
     /// Shows made-up limits, for drawing.

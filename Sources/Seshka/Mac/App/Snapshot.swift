@@ -33,7 +33,8 @@ enum Snapshot {
             await save(ContentView(tab: .settings).environmentObject(store).environmentObject(updater),
                        size: CGSize(width: 480, height: 600), to: "\(folder)/settings-light.png", light: true)
             // The plan's limits: new, an hour too old, and unknown.
-            for (name, usage) in [("usage", Usage.sample()), ("usage-old", .sample(minutesOld: 130)), ("usage-none", nil)] as [(String, Usage?)] {
+            for (name, usage) in [("usage", Usage.sample()), ("usage-old", .sample(minutesOld: 130, model: 130)),
+                                  ("usage-model", .sample(model: 5)), ("usage-model-old", .sample(model: 130)), ("usage-none", nil)] as [(String, Usage?)] {
                 store.pretend(usage: usage)
                 await save(ContentView(tab: .orphans).environmentObject(store).environmentObject(updater),
                            size: CGSize(width: 480, height: 600), to: "\(folder)/\(name).png", light: name == "usage-old")
