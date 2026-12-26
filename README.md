@@ -46,6 +46,12 @@ On Linux it is one line: see [Linux](#linux).
 - Brings back a session it ended. Each one stays listed with a Resume button that opens a terminal in its folder with
   `claude --resume` or `codex resume` running.
 
+**Plan limits**
+
+- Shows how much of your Claude plan's 5-hour and weekly limits is used, in one line above the tabs, on the Mac. The
+  numbers are the ones Claude Code last saved on this Mac. When they are over an hour old the line turns gray and says
+  how old; when there are none, there is no line.
+
 **Disk**
 
 - Shows what sessions left on disk and removes it when you click: the worktrees Claude Code made for its agents, the

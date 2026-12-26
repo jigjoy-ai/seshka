@@ -57,6 +57,10 @@ final class Store: ObservableObject {
     /// Seconds from one look at the processes to the next.
     static let interval = 30
 
+    /// How much of the Claude plan is used, when Claude Code has it saved.
+    @Published private(set) var usage: Usage?
+    private var usagePretended = false
+
     /// What could be removed from disk. Read when the Disk tab asks, not on every scan: measuring
     /// folders takes a while.
     @Published private(set) var disk: [DiskItem] = []
@@ -222,6 +226,7 @@ final class Store: ObservableObject {
         let minLiveAge = self.minLiveAge
         Task.detached(priority: .utility) {
             let procs = Scanner.scan()
+            let usage = Usage.current()
             let orphans = Scanner.group(procs.filter { !$0.sessionAlive })
             let sessions = Scanner.sessions(procs: procs)
                 .sorted { ($0.idleSeconds() ?? -1, $0.process.age) > ($1.idleSeconds() ?? -1, $1.process.age) }
@@ -235,6 +240,7 @@ final class Store: ObservableObject {
                     self.live = live
                     self.sessions = sessions
                 }
+                if !self.usagePretended { self.usage = usage }
                 self.lastScan = Date()
                 self.scanning = false
                 self.updateAwake()
@@ -364,6 +370,12 @@ final class Store: ObservableObject {
     /// Shows a made-up history, for drawing the views that use it. Nothing is written.
     func pretend(history: History) {
         self.history = history
+    }
+
+    /// Shows made-up limits, for drawing.
+    func pretend(usage: Usage?) {
+        usagePretended = true
+        self.usage = usage
     }
 
     /// Shows made-up ended sessions, for drawing. Nothing is saved.

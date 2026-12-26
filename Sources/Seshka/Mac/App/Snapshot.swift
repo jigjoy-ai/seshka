@@ -32,6 +32,12 @@ enum Snapshot {
             }
             await save(ContentView(tab: .settings).environmentObject(store).environmentObject(updater),
                        size: CGSize(width: 480, height: 600), to: "\(folder)/settings-light.png", light: true)
+            // The plan's limits: new, an hour too old, and unknown.
+            for (name, usage) in [("usage", Usage.sample()), ("usage-old", .sample(minutesOld: 130)), ("usage-none", nil)] as [(String, Usage?)] {
+                store.pretend(usage: usage)
+                await save(ContentView(tab: .orphans).environmentObject(store).environmentObject(updater),
+                           size: CGSize(width: 480, height: 600), to: "\(folder)/\(name).png", light: name == "usage-old")
+            }
             // Two sessions seshka ended, with their way back.
             store.pretend(ended: [
                 Resumable(id: "3fa81c20-0000-4000-8000-000000000001", title: "Upgrade to React 19", project: "Projects-marketing-site",

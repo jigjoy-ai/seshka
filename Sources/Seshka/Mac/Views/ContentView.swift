@@ -12,6 +12,9 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let usage = store.usage {
+                UsageStrip(usage: usage)
+            }
             if let version = updater.availableVersion {
                 updateBanner(version)
             }
