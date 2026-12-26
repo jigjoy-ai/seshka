@@ -123,6 +123,8 @@ seshka works on its own. With its plugin, Claude Code and seshka also talk to ea
   kills what that session left running, except what you protected. This is a switch in Settings, off until you turn it on.
 - **Claude knows what was left behind.** When a session starts in a folder where earlier sessions left something
   running, Claude is told: which process, on which port, for how long. It no longer wonders why port 3000 is taken.
+- **The plan's limits keep up.** With every answer Claude gives, the line above the tabs moves. This one needs seshka
+  0.8.5 and Claude Code 2.1.287 or newer.
 - **Two commands.** `/seshka:status` lists what closed sessions left running, and `/seshka:clean` kills it. Add `here`
   for this project only.
 
@@ -135,9 +137,15 @@ or from a terminal:
     claude plugin marketplace add jigjoy-ai/seshka
     claude plugin install seshka@seshka
 
-The plugin is three small shell scripts in [`claude-plugin`](claude-plugin). When a session ends it leaves an empty
+Claude Code does not update it by itself. To update it, then run `/reload-plugins` in the sessions you have open:
+
+    claude plugin marketplace update seshka
+    claude plugin update seshka@seshka
+
+The plugin is three small shell scripts and one small JavaScript file in [`claude-plugin`](claude-plugin). When a session ends it leaves an empty
 file named after the session in `~/Library/Application Support/Seshka/ended` (`~/.local/share/seshka/ended` on
-Linux), which seshka watches. When one starts it reads the list seshka writes after every scan. The commands run
+Linux), which seshka watches. When one starts it reads the list seshka writes after every scan. The JavaScript
+file writes the limits into `limits.json` in the same folder, on the Mac only. The commands run
 seshka's own command line. It needs seshka 0.6.0 or newer. On Linux the first two need `seshka watch` running.
 
 A session ended by `kill -9`, or by Claude Code crashing, never gets to say so. What it left is found the way seshka
