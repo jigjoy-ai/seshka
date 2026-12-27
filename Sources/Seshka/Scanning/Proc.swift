@@ -124,6 +124,23 @@ struct RunningSession: Identifiable {
     var headless = false
     /// False when it keeps no conversation: once ended, there is nothing to bring back.
     var resumes = true
+    /// Its turn is over, and a command or a subagent of its is still at work.
+    var worksInBackground = false
+
+    var isWorking: Bool { status == .busy || worksInBackground }
+
+    /// What it is doing, in words.
+    var state: String {
+        if worksInBackground { return "working in the background" }
+        switch status {
+        case .busy: return "working"
+        case .idle: return idleSeconds().map { "idle \(humanAge($0))" } ?? "idle"
+        // Claude Code's word for a session that has only a command running.
+        case .other("shell"): return "idle, a command is running"
+        case .other(let name): return name
+        case .unknown: return "status unknown"
+        }
+    }
 
     var id: Int32 { process.pid }
     var harness: Harness { process.harness }
@@ -146,9 +163,9 @@ struct RunningSession: Identifiable {
         return resumes ? "in \(host)" : "run by \(host)"
     }
 
-    /// How long the session has been waiting for input, or nil while it is working.
+    /// How long the session has been waiting for input, or nil while it or something it started is working.
     func idleSeconds(now: Date = Date()) -> Int? {
-        guard status == .idle, let since = statusSince else { return nil }
+        guard status == .idle, !worksInBackground, let since = statusSince else { return nil }
         return max(0, Int(now.timeIntervalSince(since)))
     }
 }

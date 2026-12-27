@@ -20,6 +20,17 @@ enum Footprint {
     }
 }
 
+enum ProcessorTime {
+    /// Processor time a process has used, in seconds, with that of the children it has seen end.
+    static func seconds(of pid: Int32) -> Double {
+        guard let stat = ProcessTable.text("/proc/\(pid)/stat"), let close = stat.lastIndex(of: ")") else { return 0 }
+        // From the state on: the 14th to the 17th field of the whole line.
+        let rest = stat[stat.index(after: close)...].split(separator: " ")
+        guard rest.count > 14 else { return 0 }
+        return rest[11...14].reduce(0) { $0 + (Double($1) ?? 0) } / ProcessTable.ticksPerSecond
+    }
+}
+
 /// What a process has open: the links in /proc/<pid>/fd.
 enum OpenFiles {
     /// The paths of the files a process holds open.

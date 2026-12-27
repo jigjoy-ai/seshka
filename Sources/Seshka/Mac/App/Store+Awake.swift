@@ -12,8 +12,8 @@ enum Awake: Equatable {
     case paused(String)
 }
 
-/// Keeps the Mac awake, lid closed or not, while a Claude Code session is working, and lets it sleep
-/// again when the last one is done. `Lid` does the switching; this decides when.
+/// Keeps the Mac awake, lid closed or not, while a session is working, itself or through what it left
+/// running in the background, and lets it sleep again when the last one is done. `Lid` does the switching; this decides when.
 extension Store {
     /// A session that finished may carry on a moment later. Sleep stays off this long after the last
     /// one stopped working, so the Mac does not drop off between two steps.
@@ -54,7 +54,7 @@ extension Store {
     func updateAwake(now: Date = Date()) {
         guard !awakeFrozen else { return }
         watchAwake()
-        let working = sessions.filter { $0.status == .busy }.count
+        let working = sessions.filter(\.isWorking).count
         if working > 0 { lastWorking = now }
         let lingering = lastWorking.map { now.timeIntervalSince($0) < Store.awakeLinger } ?? false
 

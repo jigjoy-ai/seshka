@@ -15,6 +15,27 @@ enum Footprint {
     }
 }
 
+enum ProcessorTime {
+    /// Processor time a process has used, in seconds, with that of the children it has seen end.
+    static func seconds(of pid: Int32) -> Double {
+        var info = rusage_info_v4()
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
+            }
+        }
+        guard status == 0 else { return 0 }
+        return Double(info.ri_user_time + info.ri_system_time + info.ri_child_user_time + info.ri_child_system_time) * tick
+    }
+
+    /// The system counts in ticks of its own clock, which on Apple silicon are not nanoseconds.
+    private static let tick: Double = {
+        var base = mach_timebase_info_data_t()
+        mach_timebase_info(&base)
+        return base.denom == 0 ? 1e-9 : Double(base.numer) / Double(base.denom) / 1e9
+    }()
+}
+
 /// What a process has open, asked of the system directly: no other program is started for it.
 enum OpenFiles {
     /// The paths of the files a process holds open.

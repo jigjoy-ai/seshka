@@ -30,15 +30,8 @@ enum Report {
         Swift.print("")
         Swift.print("Open sessions: \(sessions.count)")
         for session in sessions {
-            let state: String
-            switch session.status {
-            case .busy: state = "working"
-            case .idle: state = "idle \(session.idleSeconds().map(humanAge) ?? "")"
-            case .other(let name): state = name
-            case .unknown: state = "-"
-            }
             let running = session.procs.isEmpty ? "" : "  \(session.procs.count) in background"
-            Swift.print("    \(pad(String(session.process.pid), 7))  \(pad(session.harness.name, 11))  \(pad(state, 10))  open \(pad(humanAge(session.process.age), 4))  \(pad(formatBytes(session.memory), 7))  \(session.name)\(running)")
+            Swift.print("    \(pad(String(session.process.pid), 7))  \(pad(session.harness.name, 11))  \(pad(session.state, 10))  open \(pad(humanAge(session.process.age), 4))  \(pad(formatBytes(session.memory), 7))  \(session.name)\(running)")
         }
         Swift.print("  End one: seshka end <pid>      Its conversation is kept, and `seshka ended` says how to resume it.")
     }

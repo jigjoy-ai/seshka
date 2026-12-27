@@ -56,17 +56,10 @@ enum CLI {
             let sessions = Scanner.sessions(procs: procs)
             print("sessions: \(sessions.count)")
             for s in sessions {
-                let state: String
-                switch s.status {
-                case .busy: state = "working"
-                case .idle: state = "idle \(s.idleSeconds().map(humanAge) ?? "?")"
-                case .other(let name): state = name
-                case .unknown: state = "unknown"
-                }
                 if let back = Resumable(s) {
                     print(back.host == nil ? "  resume in \(back.place): \(back.command)" : "  resume in \(back.place): open it and go on there")
                 }
-                print("  \(s.process.pid)\t\(s.harness.rawValue)\t\(state)\topen \(humanAge(s.process.age))\t\(formatBytes(s.memory))\t\(s.procs.count) bg\t\(s.name)\(s.origin.map { " (\($0))" } ?? "")")
+                print("  \(s.process.pid)\t\(s.harness.rawValue)\t\(s.state)\topen \(humanAge(s.process.age))\t\(formatBytes(s.memory))\t\(s.procs.count) bg\t\(s.name)\(s.origin.map { " (\($0))" } ?? "")")
             }
         case "--kill":
             guard args.count == 2, let pid = Int32(args[1]),

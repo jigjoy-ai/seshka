@@ -38,6 +38,18 @@ extension Scanner {
             commands[pid] = f[1]
         }
         let records = records(of: claude.map(\.pid))
+        // Sessions with another agent running somewhere below them: a script that runs `claude -p`, say.
+        // It mostly waits for answers, so its processor time would not show that it works.
+        // Only runs with a job to do: `codex mcp-server`, a helper, stays for as long as the session does.
+        var withAgent = Set<Int32>()
+        for pid in jobs(among: paths.filter { ["claude", "codex"].contains(($0.value as NSString).lastPathComponent) }.map(\.key)) {
+            var at = pid
+            var seen = Set<Int32>()
+            while let up = parent[at], up > 1, seen.insert(at).inserted {
+                if pids.contains(up) { withAgent.insert(up) }
+                at = up
+            }
+        }
 
         return claude.map { entry in
             let record = records[entry.pid] ?? [:]
@@ -72,6 +84,7 @@ extension Scanner {
                                sessionAlive: true, command: command)
             process.cwd = cwd
             process.memory = Footprint.bytes(of: entry.pid)
+            let mine = procs.filter { $0.sessionAlive && $0.harness == .claude && $0.sessionID == sessionID }
             return RunningSession(
                 process: process,
                 sessionID: sessionID,
@@ -79,12 +92,26 @@ extension Scanner {
                 title: info?.title,
                 status: status,
                 statusSince: since,
-                procs: procs.filter { $0.sessionAlive && $0.age >= 60 && $0.harness == .claude && $0.sessionID == sessionID },
+                procs: mine.filter { $0.age >= 60 },
                 host: host,
                 hostBundle: hostBundle,
                 headless: start.headless,
-                resumes: start.resumes
+                resumes: start.resumes,
+                worksInBackground: sessionID.map {
+                    BackgroundWork.isGoingOn(session: $0, status: record["status"] as? String, since: since,
+                                             procs: mine, hasAgent: withAgent.contains(entry.pid))
+                } ?? false
             )
+        }
+    }
+
+    /// The agents among these that were started to do one thing and exit: `claude -p`, `codex exec`.
+    private static func jobs(among pids: [Int32]) -> [Int32] {
+        guard !pids.isEmpty else { return [] }
+        return ProcessTable.ps(["ww", "-p", pids.map(String.init).joined(separator: ","), "-o", "pid=,command="]).split(separator: "\n").compactMap { line in
+            guard let f = fields(line, 2), let pid = Int32(f[0]) else { return nil }
+            let words = f[1].split(separator: " ")
+            return Host.Start(command: f[1]).headless || words.contains("exec") ? pid : nil
         }
     }
 

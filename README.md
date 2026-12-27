@@ -64,6 +64,8 @@ On Linux it is one line: see [Linux](#linux).
 
 - Keeps the Mac awake with its lid closed while a session is working, and lets it sleep when the last one finishes.
   Off until you turn it on.
+- Counts work left in the background too: subagents, a test run, a script that runs `claude -p`. A dev server that only
+  waits does not keep the Mac awake.
 
 **History**
 

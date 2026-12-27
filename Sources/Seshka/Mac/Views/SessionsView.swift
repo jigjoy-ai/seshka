@@ -188,7 +188,7 @@ struct RunningSessionCard: View {
                     Button("End") {
                         // A session that is working, or whose state is unknown, takes a second click. So
                         // does one that cannot be brought back.
-                        if session.status == .idle && session.resumes {
+                        if session.status == .idle && !session.worksInBackground && session.resumes {
                             store.kill(running: session)
                         } else {
                             confirming = true
@@ -218,6 +218,7 @@ struct RunningSessionCard: View {
     }
 
     private var dotColor: Color {
+        if session.isWorking { return .green }
         switch session.status {
         case .busy: return .green
         case .idle: return overLimit ? .orange : .secondary
@@ -225,20 +226,11 @@ struct RunningSessionCard: View {
         }
     }
 
-    private var statusText: String {
-        switch session.status {
-        case .busy: return "working"
-        case .idle: return session.idleSeconds().map { "idle \(humanAge($0))" } ?? "idle"
-        case .other(let name): return name
-        case .unknown: return "status unknown"
-        }
-    }
-
     private var subtitle: String {
         var parts: [String] = []
         if session.name != session.project { parts.append(session.project) }
         if let origin = session.origin { parts.append(origin) }
-        parts.append(statusText)
+        parts.append(session.state)
         parts.append(formatBytes(session.memory))
         if !session.procs.isEmpty {
             parts.append("\(session.procs.count) in background")
